@@ -1,57 +1,36 @@
-name: Publish to JSR
+name: Publish
 
 on:
-  release:
-    types: [published]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  id-token: write
+  push:
+    tags:
+      - 'v*'
 
 jobs:
   publish:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Extract version from tag
-        id: get_version
-        run: |
-          # Get the tag name (e.g., v0.1.1 or 0.1.1)
-          TAG=${GITHUB_REF#refs/tags/}
-          # Remove 'v' prefix if present
-          VERSION=${TAG#v}
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "Extracted version: $VERSION"
-
-      - name: Update version in package.json
-        run: |
-          VERSION="${{ steps.get_version.outputs.version }}"
-          # Update package.json version using Node.js
-          node -e "const fs=require('fs'); const pkg=JSON.parse(fs.readFileSync('package.json')); pkg.version='$VERSION'; fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');"
-          echo "Updated package.json to version $VERSION"
-
-      - name: Update version in jsr.json
-        run: |
-          VERSION="${{ steps.get_version.outputs.version }}"
-          # Update jsr.json version using Node.js
-          node -e "const fs=require('fs'); const pkg=JSON.parse(fs.readFileSync('jsr.json')); pkg.version='$VERSION'; fs.writeFileSync('jsr.json', JSON.stringify(pkg, null, 2) + '\n');"
-          echo "Updated jsr.json to version $VERSION"
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      
+      - uses: pnpm/action-setup@v2
+        with:
+          version: 8
+          
+      - uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
-
+          registry-url: 'https://registry.npmjs.org'
+          cache: 'pnpm'
+          
       - name: Install dependencies
-        run: npm ci
-
+        run: pnpm install
+        
+      - name: Build all packages
+        run: pnpm build
+        
       - name: Run tests
-        run: npm test
-
-      - name: Publish to JSR
-        run: npx jsr publish
+        run: pnpm test
+        
+      - name: Publish packages
+        run: pnpm -r publish --access public --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
