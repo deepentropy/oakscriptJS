@@ -55,6 +55,13 @@ function parseText(clr: string): ParsedColor {
   return BLACK;
 }
 
+/** The text is a colour {@link parseColor} reads (hex or rgb() / rgba()), not one it takes for opaque black. */
+export function isColorText(clr: unknown): boolean {
+  if (typeof clr !== 'string') return false;
+  const s = clr.trim();
+  return /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s) || /^rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(,\s*[\d.]+\s*)?\)$/i.test(s);
+}
+
 /** Alpha byte (0-255) of an alpha (0-1), as PineScript stores it. */
 export const alphaByte = (a: float): int => Math.round(a * 255);
 

@@ -81,7 +81,7 @@ import { outerWrites } from './closure-writes.js';
 import * as pineConstants from './constants.js';
 import { drawingNamespace, isPlainObject, namedArguments, unknownArgument } from './drawing-args.js';
 import * as colorCore from '../color/index.js';
-import { inputColorDefault } from '../color/parse.js';
+import { inputColorDefault, isColorText } from '../color/parse.js';
 import { fixnan as fixnanValues, isNA, nz as nzValue } from '../utils/index.js';
 import { externalSource } from '../utils/source-resolver.js';
 import * as lineCore from '../line/index.js';
@@ -95,6 +95,7 @@ import * as textCore from '../text/index.js';
 import * as mathCore from '../math/index.js';
 import {
   createdDrawingKinds,
+  droppedDrawings,
   resetDrawings,
   restoreDrawingCheckpoint,
   restoreDrawingState,
@@ -203,6 +204,11 @@ export interface ScriptRunResult {
   /** The script read `chart.left_visible_bar_time` or `chart.right_visible_bar_time`: it has to be calculated again when
    *  the visible range of the chart changes. */
   usesVisibleRange: boolean;
+  /**
+   * Things the run did that a script usually does not mean, in plain words: drawings deleted because there were more
+   * than the maximum count (`indicator(max_labels_count)`...). Empty when there is nothing to say.
+   */
+  warnings: string[];
 }
 
 export interface AlertConditionConfig {
@@ -283,6 +289,8 @@ interface Collector {
   hasAlertFunction: boolean;
   usesVisibleRange: boolean;
   strategy?: StrategyRun;
+  /** Strict mode (`ScriptOptions.strict`): mistakes are errors. */
+  strict: boolean;
 }
 
 /** State of the strategy of the current run. */
@@ -311,8 +319,9 @@ function collector(): Collector {
   return ctx;
 }
 
-function freshCollector(inputValues: Record<string, unknown>): Collector {
+function freshCollector(inputValues: Record<string, unknown>, strict = false): Collector {
   return {
+    strict,
     title: 'Untitled',
     overlay: false,
     inputValues,
@@ -358,6 +367,131 @@ function slugId(title: string | undefined, fallback: string, taken: Set<string>)
   return id;
 }
 
+/** A value as it is written in a script, for messages. */
+function shown(v: unknown): string {
+  if (typeof v === 'string') return JSON.stringify(v);
+  if (typeof v === 'number' || typeof v === 'boolean' || v === null || v === undefined) return String(v);
+  return Array.isArray(v) ? 'a list' : typeof v === 'object' ? 'an object' : typeof v;
+}
+
+/** Up to three of `names` close to `name` (spelling mistakes), closest first. */
+function closeNames(name: string, names: readonly string[]): string[] {
+  const bare = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const same = names.filter((k) => bare(k) === bare(name));
+  if (same.length) return same;
+  const n = name.toLowerCase();
+  const dist = (a: string, b: string): number => {
+    const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      let diag = row[0]!;
+      row[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const up = row[j]!;
+        row[j] = Math.min(up + 1, row[j - 1]! + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+        diag = up;
+      }
+    }
+    return row[b.length]!;
+  };
+  return names
+    .map((k) => ({ k, d: dist(n, k.toLowerCase()) }))
+    .filter(({ k, d }) => d <= Math.max(2, Math.floor(name.length / 3)) || k.toLowerCase().includes(n) || n.includes(k.toLowerCase()))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 3)
+    .map(({ k }) => k);
+}
+
+/** Strict mode: every input value given by the host has a name the script declares. */
+function checkInputNames(c: Collector, inputs: Record<string, unknown>): void {
+  const names = c.inputConfig.map((i) => i.id);
+  for (const key of Object.keys(inputs)) {
+    if (c.inputIds.has(key)) continue;
+    const near = closeNames(key, names);
+    throw new ScriptError(
+      `There is no input "${key}".` + (near.length ? ` Did you mean "${near.join('", "')}"?` : '') +
+        (names.length ? ` The inputs are: ${names.join(', ')}.` : ' The script has no inputs.')
+    );
+  }
+}
+
+/** Strict mode: the value the host gives an input has its type, range and options. */
+function checkInputValue(config: InputConfig, id: string, value: unknown): void {
+  const name = config.title ? `"${config.title}" (${id})` : `"${id}"`;
+  const fail = (why: string): never => {
+    throw new ScriptError(`Input ${name}: ${why}`);
+  };
+  switch (config.type) {
+    case 'int':
+    case 'float':
+    case 'price':
+    case 'time':
+      if (typeof value !== 'number' || Number.isNaN(value)) fail(`${shown(value)} is not a number.`);
+      if (config.type === 'int' && !Number.isInteger(value)) fail(`${value} is not a whole number.`);
+      if (config.min !== undefined && (value as number) < config.min) fail(`${value} is below the minimum, ${config.min}.`);
+      if (config.max !== undefined && (value as number) > config.max) fail(`${value} is above the maximum, ${config.max}.`);
+      break;
+    case 'bool':
+      if (typeof value !== 'boolean') fail(`${shown(value)} is not true or false.`);
+      break;
+    case 'color':
+      if (!isColorText(value)) fail(`${shown(value)} is not a colour. Write it as "#ff0000" or "rgba(255, 0, 0, 0.5)".`);
+      break;
+    case 'source':
+      if (typeof value !== 'string' || (!SOURCES[value] && !externalSource(value))) {
+        fail(`${shown(value)} is not a price source. The sources are: ${Object.keys(SOURCES).join(', ')}.`);
+      }
+      break;
+    default:
+      if (typeof value !== 'string') fail(`${shown(value)} is not a text.`);
+  }
+  if (config.options && !config.options.includes(value as string | number)) {
+    fail(`${shown(value)} is not one of the choices: ${config.options.map(shown).join(', ')}.`);
+  }
+}
+
+/** Strict mode: the named options of a declaration call are known and its colours are colours. */
+function checkOptions(fn: string, options: object | undefined, keys: readonly string[], colorKeys: readonly string[] = ['color']): void {
+  if (!ctx?.strict || options === undefined) return;
+  if (!isPlainObject(options)) throw new ScriptError(`${fn}(): the options are an object, e.g. { color: color.red }.`);
+  for (const [key, v] of Object.entries(options)) {
+    if (!keys.includes(key)) {
+      const near = closeNames(key, keys);
+      throw new ScriptError(
+        `${fn}(): there is no option "${key}".` + (near.length ? ` Did you mean "${near.join('", "')}"?` : '') +
+          ` The options are: ${keys.join(', ')}.`
+      );
+    }
+    if (colorKeys.includes(key)) checkColor(`${fn}(): the ${key}`, v);
+  }
+}
+
+/** Strict mode: a colour argument (a colour or per-bar colours; na entries are allowed) holds colours only. */
+function checkColor(what: string, v: unknown): void {
+  if (v === undefined || v === null) return;
+  const bad = Array.isArray(v) ? v.find((x) => x !== undefined && x !== null && x !== '' && !isColorText(x)) : isColorText(v) ? undefined : v;
+  if (bad !== undefined) {
+    const name = typeof bad === 'string' ? bad.trim().toLowerCase() : '';
+    if (/^[a-z]+$/.test(name) && typeof (colorCore as Record<string, unknown>)[name] === 'string') {
+      throw new ScriptError(`${what} ${shown(bad)} is a colour name: write color.${name} (without quotes).`);
+    }
+    throw new ScriptError(`${what} ${shown(bad)} is not a colour. Write a colour as color.red, "#ff0000" or "rgba(255, 0, 0, 0.5)".`);
+  }
+}
+
+/** The warnings of the run that ends (see `ScriptRunResult.warnings`). */
+function runWarnings(): string[] {
+  const out: string[] = [];
+  const option: Record<string, string> = { line: 'max_lines_count', label: 'max_labels_count', box: 'max_boxes_count', polyline: 'max_polylines_count', linefill: 'max_lines_count' };
+  for (const [kind, n] of Object.entries(droppedDrawings())) {
+    if (!n || kind === 'table') continue;
+    out.push(
+      `${n} ${kind}${n > 1 ? 's were' : ' was'} deleted because the script made more than the maximum number of ${kind}s; ` +
+        `the oldest go first. To keep more, raise ${option[kind]} in indicator(), e.g. indicator("...", { ${option[kind]}: 500 }).`
+    );
+  }
+  return out;
+}
+
 // ── Host entry ───────────────────────────────────────────────────────────────
 
 /** What the host passes to its strategy engine factory when the script declares strategy(). */
@@ -375,6 +509,21 @@ export interface ScriptOptions {
    * (see {@link executeIntrabar}). The host keeps one recorder for the main run of a backtest and its intrabar runs.
    */
   recorder?: StrategyRecorder;
+  /**
+   * Strict mode: mistakes that PineScript lets pass silently throw a {@link ScriptError} with a plain message: an input
+   * value of the wrong type, out of its range or not one of its options, an input name the script does not declare,
+   * an unknown option of plot() / hline() / plotshape() / plotchar() / bgcolor() / barcolor(), a text that is not a
+   * colour. Default false (PineScript behaviour); {@link defineIndicator} turns it on.
+   */
+  strict?: boolean;
+}
+
+/** A mistake found in strict mode (see `ScriptOptions.strict`): the message says what to change. */
+export class ScriptError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ScriptError';
+  }
 }
 
 let scriptOptions: ScriptOptions = {};
@@ -498,7 +647,7 @@ function runBody(
   chartCtx = { ...chart };
   runNow = chart.now ?? Date.now();
   scriptOptions = options;
-  ctx = freshCollector(inputs);
+  ctx = freshCollector(inputs, options.strict === true);
   intrabarRun = null;
   varipRun = { slot: 0, recorder: options.recorder ?? null, mode: 'live', scratch: null };
   currentBar = -1;
@@ -515,6 +664,7 @@ function runBody(
       throw err;
     }
     if (missingSymbols.length) throw new MissingSymbolDataError(missingSymbols);
+    if (ctx.strict) checkInputNames(ctx, inputs);
     // the outputs read the drawings: not a drawing of the script
     if (inc) incremental.bodyDone();
     const c = ctx;
@@ -559,6 +709,7 @@ function runBody(
       },
       hasAlertFunction: c.hasAlertFunction,
       usesVisibleRange: c.usesVisibleRange,
+      warnings: runWarnings(),
     };
   } finally {
     ctx = null;
@@ -1282,6 +1433,7 @@ function registerInput<T>(config: Omit<InputConfig, 'id'>, fallbackId: string): 
   c.inputConfig.push({ id, ...config });
   c.defaultInputs[id] = config.defval;
   const value = c.inputValues[id];
+  if (c.strict && value !== undefined) checkInputValue({ id, ...config }, id, value);
   return (value === undefined ? config.defval : value) as T;
 }
 
@@ -1962,10 +2114,18 @@ export const DEFAULT_OUTPUT_TITLES = {
   bar: 'PlotBar',
 } as const;
 
-/** PineScript `plot()` — declares the plot and supplies its data in one call. */
-function plotImpl(series: Series, title: string = DEFAULT_OUTPUT_TITLES.plot, options: ScriptPlotOptions = {}): PlotHandle {
+const PLOT_OPTION_KEYS = ['offset', 'color', 'linewidth', 'style', 'linestyle', 'display', 'histbase', 'force_overlay', 'editable'] as const;
+
+/** PineScript `plot()` — declares the plot and supplies its data in one call. A number plots the same value on every bar. */
+function plotImpl(source: Series | number, title: string = DEFAULT_OUTPUT_TITLES.plot, options: ScriptPlotOptions = {}): PlotHandle {
   if (intrabarRun) return { id: '', kind: 'plot' }; // dropped: an intrabar run's outputs aren't read
   const c = collector();
+  if (c.strict && typeof title !== 'string') throw new ScriptError(`plot(): the title is a text, e.g. plot(rsi, "RSI"), got ${shown(title)}.`);
+  checkOptions('plot', options, PLOT_OPTION_KEYS);
+  const series = typeof source === 'number' ? new Series(ctxBars, () => source) : source;
+  if (!(series instanceof Series)) {
+    throw new TypeError(`plot(): the value to plot is a series (close, ta.sma(close, 14)...) or a number, got ${shown(source)}.`);
+  }
   const id = `plot${c.plotConfig.length}`;
   const perBar = Array.isArray(options.color) ? options.color : undefined;
   const staticColor = typeof options.color === 'string' ? options.color : (perBar?.[perBar.length - 1] ?? '#2962FF');
@@ -2054,6 +2214,7 @@ export interface ScriptHLineOptions {
 /** PineScript `hline()` — a static horizontal level. Default line style: dashed (PineScript). */
 function hlineImpl(price: number, title: string = DEFAULT_OUTPUT_TITLES.hline, options: ScriptHLineOptions = {}): PlotHandle {
   const c = collector();
+  checkOptions('hline', options, ['color', 'linestyle', 'linewidth', 'editable']);
   const id = `hline${c.hlineConfig.length}`;
   c.hlineConfig.push({
     id,
@@ -2319,12 +2480,16 @@ function emitMarkers(
 }
 
 /** PineScript `plotshape()` — a marker on each bar where the condition holds. */
+const SHAPE_OPTION_KEYS = ['style', 'location', 'color', 'text', 'textcolor', 'size', 'offset', 'tooltip', 'force_overlay', 'editable'] as const;
+
 export function plotshape(condition: Series, title?: string, options: PlotShapeOptions = {}): void {
+  checkOptions('plotshape', options, SHAPE_OPTION_KEYS, ['color', 'textcolor']);
   emitMarkers('shape', condition, title, options);
 }
 
 /** PineScript `plotchar()` — a character marker on each bar where the condition holds. */
 export function plotchar(condition: Series, title?: string, options: PlotCharOptions = {}): void {
+  checkOptions('plotchar', options, [...SHAPE_OPTION_KEYS.filter((k) => k !== 'style'), 'char'], ['color', 'textcolor']);
   emitMarkers('char', condition, title, options);
 }
 
@@ -2431,6 +2596,8 @@ export function bgcolor(
   colors: string | Array<string | undefined>,
   options: { offset?: number; title?: string; force_overlay?: boolean; editable?: boolean } = {}
 ): void {
+  if (ctx?.strict) checkColor('bgcolor(): the colour', colors);
+  checkOptions('bgcolor', options, ['offset', 'title', 'force_overlay', 'editable']);
   emitBarColors('bgcolor', colors, options);
 }
 
@@ -2439,6 +2606,8 @@ export function barcolor(
   colors: string | Array<string | undefined>,
   options: { title?: string; editable?: boolean } = {}
 ): void {
+  if (ctx?.strict) checkColor('barcolor(): the colour', colors);
+  checkOptions('barcolor', options, ['title', 'editable']);
   emitBarColors('barcolor', colors, options);
 }
 
@@ -5011,3 +5180,13 @@ export type {
   PineSize,
   ShapeStyle,
 };
+
+// ── defineIndicator ─────────────────────────────────────────────────────────
+
+export {
+  defineIndicator,
+  type DefineIndicatorOptions,
+  type IndicatorCalculation,
+  type IndicatorDefinition,
+  type IndicatorLiveRun,
+} from './define.js';

@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `defineIndicator(body, options?)` (`oakscriptjs/script`): a script body as a ready-to-use indicator. Its settings
+  (`metadata`, `inputConfig`, `defaultInputs`, `plotConfig`, `hlineConfig`...) are read from the script; `calculate`,
+  `run` and `createRun` run it. Strict mode is on by default.
+- Strict mode (`ScriptOptions.strict`): an unknown input name, an input value of the wrong type, out of range or not one
+  of its options, an unknown option of `plot` / `hline` / `plotshape` / `plotchar` / `bgcolor` / `barcolor`, or a text
+  that is not a colour throws a `ScriptError` with a plain message (the closest names when it is a spelling mistake).
+  Off by default in `executeScript` and `createScriptRun`.
+- `ScriptRunResult.warnings`: drawings deleted because there were more than the maximum count, with the setting that
+  raises it.
+- Beginner pages: [Your first indicator in 5 minutes](docs/first-indicator.md) and [eleven recipes](docs/recipes.md),
+  run by the tests.
+
+### Fixed
+
+- `plot()` of a number (`plot(50)`) draws a flat line; it threw "series.toArray is not a function".
+- README: the script API example imports `shape` and `location`; the error table no longer says `shape`, `location`
+  and `bar_index` are not defined.
+
 ## [0.24.0] - 27/11/2026
 
 ### Added

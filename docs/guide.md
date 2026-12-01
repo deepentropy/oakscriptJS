@@ -384,6 +384,44 @@ shapeConfig, barColorConfig, defaultInputs, result }`. Re-run it whenever bars
 or inputs change — that is PineScript's recalculation model. Executions must be
 serialized (one script at a time); a Web Worker does this naturally.
 
+### defineIndicator and strict mode
+
+New to coding? Start with [Your first indicator in 5 minutes](first-indicator.md) and the [recipes](recipes.md).
+
+`defineIndicator(body, options?)` makes a script body into a ready-to-use indicator: its declarations
+(`metadata`, `inputConfig`, `defaultInputs`, `plotConfig`, `hlineConfig`, `fillConfig`, `shapeConfig`,
+`alertConditions`, `outputs`...) are read from a first run on two sample bars, the first time one is asked for;
+`calculate(bars, inputs?, chart?)` returns the result of a run, `run()` everything a run produced (with its
+`warnings`), `createRun(inputs?, chart?)` a live run (see [Incremental runs](#incremental-runs-createscriptrun)). `id`
+is a name made from the title ("My RSI" gives "my-rsi"). Not a PineScript function.
+
+Strict mode is on in `defineIndicator` (`{ strict: false }` turns it off) and off in `executeScript` /
+`createScriptRun` unless `{ strict: true }` is given. In strict mode, these mistakes throw a `ScriptError` whose
+message says what to change; without it, they pass silently as in PineScript:
+
+- an input value given by the host that the script does not declare (`{ lenght: 5 }`), of the wrong type, out of
+  `minval` / `maxval`, not a whole number for `input.int`, not one of the `options`, not a colour or a source;
+- an unknown option of `plot`, `hline`, `plotshape`, `plotchar`, `bgcolor`, `barcolor` (`colour`, `text_color`);
+- a text that is not a colour (`"reddd"`, or a colour name such as `"red"`: write `color.red`).
+
+Every run lists in `warnings` what a script usually does not mean (drawings deleted because there were more than
+the maximum count); `defineIndicator` passes them to `console.warn` (option `onWarning`). `plot()` of a number draws
+a flat line, in every mode.
+
+```typescript
+import { defineIndicator, indicator, input, plot, ta, close } from 'oakscriptjs/script';
+
+const ewo = defineIndicator(() => {
+  indicator('Elliott Wave Oscillator');
+  const fast = input.int(5, 'Fast length', { minval: 1 });
+  const slow = input.int(35, 'Slow length', { minval: 1 });
+  plot(ta.ema(close, fast).sub(ta.ema(close, slow)), 'EWO', { style: plot.style_histogram });
+  plot(0, 'Zero');
+});
+ewo.defaultInputs;                                  // { fast_length: 5, slow_length: 35 }
+ewo.calculate(bars, { fast_length: 8 }).plots.plot0;
+```
+
 ### Visual outputs (plotshape, plotchar, bgcolor, barcolor)
 
 Beyond `plot`, the script API emits per-bar markers and colors. Each is a pure

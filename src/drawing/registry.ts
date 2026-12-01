@@ -526,6 +526,18 @@ function cutOldest<K extends DrawingKind>(
 /** Kinds of the objects created since the last reset (a table counts too), in no order. */
 const created = new Set<DrawingKind>();
 
+/** Objects deleted because their kind was over its maximum count, by kind, since the last reset. */
+let dropped: Partial<Record<DrawingKind, number>> = {};
+
+/** The objects deleted since the last {@link resetDrawings} because their kind was over its maximum count, by kind. */
+export function droppedDrawings(): Partial<Record<DrawingKind, number>> {
+  return { ...dropped };
+}
+
+function countDropped(kind: DrawingKind, n: number): void {
+  if (n > 0) dropped[kind] = (dropped[kind] ?? 0) + n;
+}
+
 /** The kinds of drawing objects created since the last {@link resetDrawings}, even when none is alive any more. */
 export function createdDrawingKinds(): DrawingKind[] {
   return [...created];
@@ -552,6 +564,7 @@ export function register<K extends DrawingKind>(kind: K, obj: DrawingTypes[K]): 
   list.push(obj);
   if (kind === 'linefill') trackFill(obj as Linefill);
   const cut = cutOldest(kind, list, obj);
+  countDropped(kind, cut.length);
   if (kind === 'polyline') pending.polyline += cut.length;
   for (const old of cut) {
     if (kind === 'linefill') untrackFill(old as Linefill);
@@ -578,6 +591,7 @@ function registerLast<K extends DrawingKind>(bar: LastBar, kind: K, obj: Drawing
   if (oldCandidate) {
     // the objects of the bars before only; a line takes its linefills with it
     const cut = cutOldest(kind, list, obj, isOld);
+    countDropped(kind, cut.length);
     if (kind === 'polyline') {
       pending.polyline += cut.length;
       bar.oldPolylinesGone += cut.length;
@@ -587,6 +601,7 @@ function registerLast<K extends DrawingKind>(bar: LastBar, kind: K, obj: Drawing
     // the polylines of the bars before deleted on this bar count before the cut (#176)
     if (kind === 'polyline' && pending.polyline < bar.oldPolylinesGone) pending.polyline = bar.oldPolylinesGone;
     const cut = cutOldest(kind, list, obj);
+    countDropped(kind, cut.length);
     if (kind === 'polyline' && cut.length > 0) pending.polyline = bar.oldPolylinesGone;
     for (const old of cut) markDeleted(kind, old, false);
   }
@@ -626,6 +641,7 @@ export function resetDrawings(newLimits: DrawingLimits = {}): void {
   for (const kind of Object.keys(live) as DrawingKind[]) live[kind].replace([]);
   fillsOfLine = new Map();
   created.clear();
+  dropped = {};
   holds = { others: new WeakMap(), records: 0, variables: [] };
   pending = { line: 0, label: 0, box: 0, polyline: 0 };
   currentBar = null;
@@ -648,6 +664,7 @@ export function setDrawingLimits(newLimits: DrawingLimits): void {
 export interface DrawingState {
   live: { [K in DrawingKind]: Array<DrawingTypes[K]> };
   created: DrawingKind[];
+  dropped: Partial<Record<DrawingKind, number>>;
   holds: Holds;
   pending: Record<CountedKind, number>;
   currentBar: number | null;
@@ -668,6 +685,7 @@ export function saveDrawingState(): DrawingState {
       table: live.table.toArray(),
     },
     created: [...created],
+    dropped: { ...dropped },
     holds,
     pending: { ...pending },
     currentBar,
@@ -796,6 +814,7 @@ export function restoreDrawingState(s: DrawingState): void {
   for (const fill of s.live.linefill) trackFill(fill);
   created.clear();
   for (const kind of s.created) created.add(kind);
+  dropped = { ...s.dropped };
   holds = s.holds;
   pending = { ...s.pending };
   currentBar = s.currentBar;

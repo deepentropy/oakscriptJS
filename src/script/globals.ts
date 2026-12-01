@@ -70,6 +70,8 @@ declare global {
   const DEFAULT_CANDLE_COLORS: typeof S.DEFAULT_CANDLE_COLORS;
   const strategy: typeof S.strategy;
   const MissingSymbolDataError: typeof S.MissingSymbolDataError;
+  const ScriptError: typeof S.ScriptError;
+  const defineIndicator: typeof S.defineIndicator;
   const timeframe: typeof S.timeframe;
   const syminfo: typeof S.syminfo;
   const year: typeof S.year;

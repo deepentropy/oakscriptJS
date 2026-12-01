@@ -41,8 +41,9 @@ The run stops at the first error; the message names the call. The ones you will 
 | `TypeError: A Series is not a text...` | a Series in a text: `` `RSI ${rsi}` ``, `"RSI " + rsi` | in a loop: `str.tostring(c.get(rsi))` |
 | `ta.sma() was called inside eachBar(): a ta.* call computes the whole Series at once...` | a `ta.*` function in a bar callback | compute it before the loop, read it with `c.get(x)`; a Pine call in an `if` block: `callsite.*` |
 | `TypeError: ta.smaa does not exist. Did you mean ta.sma?` (also `math.`, `str.`, `color.`, `input.`, `request.`) | a misspelt or Pine-only member | a suggested name, [pine-differences.md](pine-differences.md) |
-| `TypeError: series.toArray is not a function` | a number or NaN passed where a Series is expected: `plot(5)`, `ta.sma(c.close, 10)` | a Series; a constant level: `hline(5)` |
-| `xyz is not defined` | a global that does not exist (Pine-only name such as `shape`, `location`, `size`, `xloc`, `bar_index`) | [pine-differences.md](pine-differences.md): strings for the constants, `c.i` for `bar_index` |
+| `TypeError: series.toArray is not a function` | a number or NaN passed where a Series is expected: `ta.sma(c.close, 10)` | a Series (`plot(5)` plots a flat line; a level: `hline(5)`) |
+| `xyz is not defined` | a global that does not exist: a misspelt name, or a Pine-only name (`shape`, `location`, `size`, `xloc` and `bar_index` do exist) | the name it suggests, [pine-differences.md](pine-differences.md) |
+| `ScriptError: ...` | a mistake found in strict mode (`defineIndicator`, or `executeScript(..., { strict: true })`): an unknown input or option, a value out of range, a text that is not a colour | the change the message says |
 | `TypeError: Cannot read properties of undefined (reading 'toArray')` | a missing Series argument, e.g. `ta.stoch(close, high, low)` | pass it: `ta.stoch(close, high, low, 14)` |
 | `TypeError: label.new(): unknown argument "textcolour". Did you mean textcolor?` | a misspelt named argument of a drawing | the name it suggests |
 | `TypeError: input.int(): unknown argument "min". Did you mean minval?` | an input option that is not Pine's (`min`, `max`, `choices`) | Pine's name: `minval`, `maxval`, `options` |

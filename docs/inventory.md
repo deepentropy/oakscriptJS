@@ -640,7 +640,7 @@ The script entry provides the PineScript-style authoring surface. These are not
 | `enum`, `input.enum` | Implemented | `defineEnum({ name: title })` makes the enum (fields compare with `===`, `String()` is the title); `input.enum` declares `InputConfig.type` `'enum'` with the field names as `options` and their `optionsTitles`, stores the name and returns the field |
 | `input.int/float` `options` | Implemented | a list of numbers (`InputConfig.options`) |
 | input options | Implemented | every `input.*` kind: `group`, `inline`, `tooltip`, `confirm`, `display`, `active`, copied to `InputConfig`; `isInputActive()` evaluates `active`; the title in the options object or every argument named (`{ defval, title, ... }`); an unknown name throws |
-| `plot()` | Implemented | static or per-bar color, style, linestyle, linewidth, histbase, offset, force_overlay; `plot.style_*`, `plot.linestyle_*` constants |
+| `plot()` | Implemented | static or per-bar color, style, linestyle, linewidth, histbase, offset, force_overlay; `plot.style_*`, `plot.linestyle_*` constants; a number plots a flat line (`plot(50)`) |
 | `hline()` | Implemented | static level, color, linestyle (default dashed), linewidth; `hline.style_*` constants |
 | `fill()` | Implemented | plot-to-plot or hline-to-hline |
 | `plotshape()` | Implemented | per-bar marker; style, location, color, text, size, offset, tooltip, force_overlay |
@@ -655,6 +655,8 @@ The script entry provides the PineScript-style authoring surface. These are not
 | `log.info()` / `log.warning()` / `log.error()` | Implemented | messages per bar (level, text, script line) in `result.logs` for the host's logs panel |
 | constants | Implemented | `shape.*`, `location.*`, `size.*`, `xloc.*`, `yloc.*`, `extend.*`, `display.*`, `format.*`, `font.family_*`, `scale.*`, `order.*`, `currency.*`, `adjustment.*`, `label.style_*`, `line.style_*`, `dayofweek.*` (the strings / numbers the functions take) |
 | `bar_index`, `last_bar_index` | Implemented | Series (in a bar loop: `c.i`, `c.n - 1`) |
+| `defineIndicator()` | Added | not in Pine: a script body as a ready-to-use indicator (`metadata`, `inputConfig`, `defaultInputs`, `plotConfig`, `hlineConfig`..., `calculate`, `createRun`, `run`); strict mode on by default |
+| strict mode | Added | not in Pine: `executeScript(..., { strict: true })` throws a `ScriptError` with a plain message for an unknown input name, an input value of the wrong type / range / options, an unknown option of `plot`, `hline`, `plotshape`, `plotchar`, `bgcolor`, `barcolor`, a text that is not a colour; `ScriptRunResult.warnings` lists the drawings deleted over their maximum count |
 | `xloc.pane` | Added | not in Pine: the x coordinates of a line, box, label or polyline are percents of the pane's width (0 left edge, 100 right edge): the drawing stays in place while the user scrolls and zooms |
 | drawing arguments | Implemented | named arguments (an object after the positional ones, Pine names) for `label.new`, `line.new`, `box.new`, `table.new`, `table.cell`, `polyline.new`, `linefill.new`; a Series argument in a bar loop is its value on the current bar |
 | `strategy.opentrades.*(i)` / `strategy.closedtrades.*(i)` | Different | `strategy.opentrades` / `strategy.closedtrades` are the counts; the trades are `strategy.opentrade(i)` / `strategy.closedtrade(i)` |

@@ -67,6 +67,7 @@
     "bin",
     "src",
     "skills",
+    "docs",
     "README.md",
     "AGENTS.md",
     "LICENSE"

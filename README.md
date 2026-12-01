@@ -24,6 +24,25 @@ npm install oakscriptjs
 
 ES modules and CommonJS, with TypeScript types. Node.js 18+, browsers and web workers. No runtime dependencies.
 
+### New to coding? Start here
+
+[Your first indicator in 5 minutes](./docs/first-indicator.md) and [eleven recipes](./docs/recipes.md) to copy and
+adapt. `defineIndicator` turns a script into a ready-to-use indicator and explains mistakes in plain words:
+
+```typescript
+import { defineIndicator, indicator, input, plot, ta, close, color } from 'oakscriptjs/script';
+
+const myAverage = defineIndicator(() => {
+  indicator('My average', { overlay: true });
+  const length = input.int(20, 'Length', { minval: 1 });
+  plot(ta.sma(close, length), 'Average', { color: color.orange });
+});
+
+myAverage.inputConfig;                          // the settings, for a settings dialog
+myAverage.calculate(bars, { length: 50 });      // plots, markers, colours...
+myAverage.calculate(bars, { lenght: 50 });      // ScriptError: There is no input "lenght". Did you mean "length"?
+```
+
 ### Calculate an indicator (array API)
 
 ```typescript
@@ -40,7 +59,7 @@ console.log(sma); // number[]
 The `oakscriptjs/script` entry reads like PineScript: one statement per fact.
 
 ```typescript
-import { executeScript, indicator, input, plot, plotshape, bgcolor, ta, color, close } from 'oakscriptjs/script';
+import { executeScript, indicator, input, plot, plotshape, bgcolor, ta, color, close, shape, location } from 'oakscriptjs/script';
 import type { Bar } from 'oakscriptjs';
 
 // time: UNIX seconds (the lightweight-charts unit); oldest bar first
@@ -84,5 +103,6 @@ executeScript(() => {
 
 ## Documentation
 
+- [Your first indicator in 5 minutes](./docs/first-indicator.md) and [Recipes](./docs/recipes.md) — for non-developers
 - [Guide](./docs/guide.md) — Getting started, Series, script API, Tier 1 outputs, eachBar
 - [Function Inventory](./docs/inventory.md) — All available functions and coverage
