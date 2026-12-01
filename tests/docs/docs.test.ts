@@ -11,11 +11,11 @@ import { compileScript, syntheticBars, testChart } from '../../src/check/harness
 const DOCS = join(__dirname, '../../docs');
 const BARS = syntheticBars(1500);
 
-function blocks(file: string): Array<{ line: number; code: string }> {
+function blocks(file: string, lang = 'js'): Array<{ line: number; code: string }> {
   const lines = readFileSync(join(DOCS, file), 'utf8').split('\n');
   const out: Array<{ line: number; code: string }> = [];
   for (let i = 0; i < lines.length; i++) {
-    if (lines[i]!.trim() !== '```js') continue;
+    if (lines[i]!.trim() !== '```' + lang) continue;
     const start = i + 1;
     while (i + 1 < lines.length && lines[i + 1]!.trim() !== '```') i++;
     out.push({ line: start + 1, code: lines.slice(start, i + 1).join('\n') });
@@ -38,8 +38,8 @@ function runModule(code: string): string[] {
 describe('docs/first-indicator.md', () => {
   const list = blocks('first-indicator.md');
 
-  it('has its two programs', () => {
-    expect(list).toHaveLength(2);
+  it('has its three programs', () => {
+    expect(list).toHaveLength(3);
   });
 
   it('the first program prints the bar count and the last average', () => {
@@ -54,6 +54,36 @@ describe('docs/first-indicator.md', () => {
       '{"length":20}',
       '31',
     ]);
+  });
+});
+
+describe('docs/first-indicator.md: easier ways', () => {
+  it('prints the pane, the palette and the crosses', () => {
+    expect(runModule(blocks('first-indicator.md')[2]!.code)).toEqual([`true ${api.DEFAULT_PALETTE.slice(0, 3).join(' ')}`, 'true']);
+  });
+});
+
+describe('docs/no-code.md', () => {
+  const list = blocks('no-code.md', 'json');
+  const text = readFileSync(join(DOCS, 'no-code.md'), 'utf8');
+
+  it('has three indicators', () => {
+    expect(list).toHaveLength(3);
+  });
+
+  it.each(list.map((b) => [`line ${b.line}`, b] as const))('%s runs in strict mode', (_name, block) => {
+    const def = api.defineIndicatorFromJson(block.code, { onWarning: null });
+    const run = def.run(BARS);
+    expect(run.warnings).toEqual([]);
+    for (const [id, data] of Object.entries(run.result.plots)) expect([id, data.length > BARS.length / 2]).toEqual([id, true]);
+    const spec = JSON.parse(block.code);
+    if (spec.signals) expect(run.result.markers!.length).toBeGreaterThan(0);
+    if (spec.fills) expect((run.result.fills?.length ?? 0) + run.fillConfig.length).toBeGreaterThan(0);
+    if (spec.barColors) expect(run.result.barColors!.length).toBeGreaterThan(0);
+  });
+
+  it('lists every formula function', () => {
+    for (const fn of Object.values(api.FORMULA_FUNCTIONS)) expect(text).toContain(`| \`${fn.usage}\` | ${fn.help} |`);
   });
 });
 

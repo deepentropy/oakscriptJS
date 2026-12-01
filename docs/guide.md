@@ -422,6 +422,32 @@ ewo.defaultInputs;                                  // { fast_length: 5, slow_le
 ewo.calculate(bars, { fast_length: 8 }).plots.plot0;
 ```
 
+### Plain words, formulas, JSON and preview
+
+Not PineScript; for people who are new to coding (see [Indicators without code](no-code.md) for the details):
+
+- `calc.*`: plain-English names beside `ta.*`: `calc.average(source, length, kind)` ('simple', 'exponential',
+  'weighted', 'smoothed', 'hull', 'volume-weighted'), `calc.crossesAbove`, `calc.crossesBelow`, `calc.crosses`,
+  `calc.above`, `calc.below`, `calc.between`, `calc.previous`, `calc.change`, `calc.percentChange`, `calc.highest`,
+  `calc.lowest`, `calc.isRising`, `calc.isFalling`, `calc.standardDeviation`, `calc.ifElse`, `calc.all`, `calc.any`.
+  They take Series or numbers and check their lengths.
+- `color.fade(color, amount)`: `amount` from 0 (unchanged) to 1 (invisible); `color.fade(c, 0.8)` is `color.new(c, 80)`.
+- `formula(text, variables?)`: a calculation as text, `formula("rsi(close, length) > 70", { length })`, read by a small
+  parser (never run as code). `evaluateFormula` gives a number when the formula uses no Series; `FORMULA_FUNCTIONS`
+  lists its functions. A mistake throws a `ScriptError` with a caret under it.
+- `indicator(title, { pane: 'price' | 'separate' | 'auto' })` instead of `overlay`; 'auto' chooses at the end of the run:
+  the price chart when nine values in ten of the shown plots are within the price range of the bars (widened by a
+  quarter). `defineIndicator` decides on its sample bars (prices near 5000), so an RSI never lands on a chart of a
+  stock at 100.
+- `input.*(..., { id })`: the id of the input instead of the one made from the title.
+- `ScriptOptions.palette` (true, or a list of colours): plots without a colour take the next colour of
+  `DEFAULT_PALETTE`; `ScriptOptions.plotIds: 'title'`: plot ids made from the titles (`plots.fast_ma`). In
+  `defineIndicator`, `palette` is on by default and `plotIds` stays 'index'.
+- `defineIndicatorFromJson(spec)`, `indicatorBodyFromJson(spec)`, `checkIndicatorJson(spec)`: an indicator described in
+  JSON (settings, named formulas, plots, levels, fills, signals with alerts, background and bar colours).
+- `oakscript preview <file.js | file.json>`: a chart in the browser with the settings beside it, drawn again on each
+  save (`--bars prices.csv`, `--port`).
+
 ### Visual outputs (plotshape, plotchar, bgcolor, barcolor)
 
 Beyond `plot`, the script API emits per-bar markers and colors. Each is a pure

@@ -43,6 +43,10 @@ myAverage.calculate(bars, { length: 50 });      // plots, markers, colours...
 myAverage.calculate(bars, { lenght: 50 });      // ScriptError: There is no input "lenght". Did you mean "length"?
 ```
 
+Also: plain-English names (`calc.average(close, 20, 'exponential')`, `calc.crossesAbove(fast, slow)`), formulas as
+text (`formula("ema(close, 5) - ema(close, 35)")`), [indicators without code](./docs/no-code.md) in JSON, and a live
+chart while you write: `npx oakscript preview my-indicator.json`.
+
 ### Calculate an indicator (array API)
 
 ```typescript
@@ -103,6 +107,6 @@ executeScript(() => {
 
 ## Documentation
 
-- [Your first indicator in 5 minutes](./docs/first-indicator.md) and [Recipes](./docs/recipes.md) — for non-developers
+- [Your first indicator in 5 minutes](./docs/first-indicator.md), [Recipes](./docs/recipes.md) and [Indicators without code](./docs/no-code.md) — for non-developers
 - [Guide](./docs/guide.md) — Getting started, Series, script API, Tier 1 outputs, eachBar
 - [Function Inventory](./docs/inventory.md) — All available functions and coverage

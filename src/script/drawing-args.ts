@@ -77,7 +77,8 @@ function closest(name: string, names: readonly string[]): string[] {
   };
   return names
     .map((k) => ({ k, d: dist(n, k) }))
-    .filter(({ k, d }) => d <= Math.max(2, Math.floor(name.length / 3)) || k.includes(n) || n.includes(k))
+    // a name that shares nothing with the key (as many edits as its length: "id" for "min") is not close
+    .filter(({ k, d }) => (d <= Math.max(2, Math.floor(name.length / 3)) && d < k.length) || k.includes(n) || n.includes(k))
     .sort((a, b) => a.d - b.d)
     .slice(0, 3)
     .map(({ k }) => k);

@@ -655,6 +655,10 @@ The script entry provides the PineScript-style authoring surface. These are not
 | `log.info()` / `log.warning()` / `log.error()` | Implemented | messages per bar (level, text, script line) in `result.logs` for the host's logs panel |
 | constants | Implemented | `shape.*`, `location.*`, `size.*`, `xloc.*`, `yloc.*`, `extend.*`, `display.*`, `format.*`, `font.family_*`, `scale.*`, `order.*`, `currency.*`, `adjustment.*`, `label.style_*`, `line.style_*`, `dayofweek.*` (the strings / numbers the functions take) |
 | `bar_index`, `last_bar_index` | Implemented | Series (in a bar loop: `c.i`, `c.n - 1`) |
+| `calc.*`, `color.fade` | Added | not in Pine: plain-English names (`calc.average`, `calc.crossesAbove`, `calc.percentChange`...) beside `ta.*`; `color.fade(c, 0..1)` |
+| `formula()`, `evaluateFormula()` | Added | not in Pine: a calculation as text, parsed (not run as code), with the functions of `FORMULA_FUNCTIONS` |
+| `indicator(pane)`, input `id`, palette, plot ids | Added | not in Pine: `pane: 'price' \| 'separate' \| 'auto'`; `input.*(..., { id })`; `ScriptOptions.palette` / `plotIds: 'title'` |
+| `defineIndicatorFromJson()` | Added | not in Pine: an indicator in JSON (`checkIndicatorJson`, `indicatorBodyFromJson`) |
 | `defineIndicator()` | Added | not in Pine: a script body as a ready-to-use indicator (`metadata`, `inputConfig`, `defaultInputs`, `plotConfig`, `hlineConfig`..., `calculate`, `createRun`, `run`); strict mode on by default |
 | strict mode | Added | not in Pine: `executeScript(..., { strict: true })` throws a `ScriptError` with a plain message for an unknown input name, an input value of the wrong type / range / options, an unknown option of `plot`, `hline`, `plotshape`, `plotchar`, `bgcolor`, `barcolor`, a text that is not a colour; `ScriptRunResult.warnings` lists the drawings deleted over their maximum count |
 | `xloc.pane` | Added | not in Pine: the x coordinates of a line, box, label or polyline are percents of the pane's width (0 left edge, 100 right edge): the drawing stays in place while the user scrolls and zooms |

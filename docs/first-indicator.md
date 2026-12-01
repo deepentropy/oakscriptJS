@@ -113,7 +113,40 @@ deleted), and says which setting raises the limit.
 5. **Colours**: `color.red`, `color.new(color.red, 80)` (80 % transparent), `"#ff0000"`; a colour that depends on
    the bar: `color.when(close.gt(open), color.green, color.red)`.
 
+## 7. Easier ways to write it
+
+The same indicator can be written in plain words, as a formula, or without code at all:
+
+```js
+import { defineIndicator, indicator, input, plot, calc, formula, close } from 'oakscriptjs/script';
+
+const cross = defineIndicator(() => {
+  indicator('Average cross', { pane: 'auto' });                    // 'auto': the price chart for prices, its own pane otherwise
+  const fast = input.int(9, 'Fast length', { id: 'fast', minval: 1 }); // id: the name of the setting stays "fast"
+  const slow = input.int(21, 'Slow length', { id: 'slow', minval: 1 });
+  const fastLine = calc.average(close, fast, 'exponential');         // plain-English names: calc.*
+  const slowLine = formula('ema(close, slow)', { slow });             // or a formula, as in a spreadsheet
+  plot(fastLine, 'Fast');                                             // plots without a colour get different colours
+  plot(slowLine, 'Slow');
+  plot(calc.crossesAbove(fastLine, slowLine), 'Crossed', { display: 'none' });
+});
+
+const bars = Array.from({ length: 120 }, (_, i) => ({ time: 1704067200 + i * 86400, open: 100, high: 102, low: 98, close: 100 + 5 * Math.sin(i / 6), volume: 1000 }));
+console.log(cross.metadata.overlay, cross.plotConfig.map((p) => p.color).join(' '));
+console.log(cross.calculate(bars, { fast: 5 }).plots.plot2.filter((p) => p.value === 1).length > 0);
+```
+
+- `calc.average(source, length, kind)` (kind: 'simple', 'exponential', 'weighted', 'smoothed', 'hull',
+  'volume-weighted'), `calc.crossesAbove`, `calc.crossesBelow`, `calc.above`, `calc.below`, `calc.between`,
+  `calc.previous`, `calc.change`, `calc.percentChange`, `calc.highest`, `calc.lowest`, `calc.isRising`,
+  `calc.isFalling`, `calc.standardDeviation`, `calc.ifElse`, `calc.all`, `calc.any`.
+- `color.fade(color.red, 0.8)`: the colour 80 % faded (0 unchanged, 1 invisible).
+- **Without code**: the whole indicator in a JSON file, see [Indicators without code](no-code.md).
+- **See it while you write it**: `npx oakscript preview my-indicator.js` (or `.json`) opens a chart in the browser that
+  is drawn again each time you save the file, with the settings beside it.
+
 ## Next
 
+- [Indicators without code](no-code.md): the JSON format and the formulas.
 - [Recipes](recipes.md): eleven indicators to copy and adapt (crossover alerts, bands, signals, divergences...).
 - [Guide](guide.md): every function, for when you need more.

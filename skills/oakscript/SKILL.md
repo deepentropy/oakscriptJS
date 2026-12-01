@@ -196,7 +196,10 @@ const run = executeScript(() => {
 `defineIndicator(body)` does the same once for all: `metadata`, `inputConfig`, `defaultInputs`, `plotConfig`... read
 from the script, `calculate(bars, inputs)` and `createRun(inputs)` to run it, with strict mode on (a wrong input name
 or value, an unknown option, a text that is not a colour throw a `ScriptError` that says what to change). For a user
-who is new to coding, point to `docs/first-indicator.md` and `docs/recipes.md` of the package.
+who is new to coding, point to `docs/first-indicator.md`, `docs/recipes.md` and `docs/no-code.md` (an indicator in JSON
+with formulas, `defineIndicatorFromJson`) of the package, and to `oakscript preview <file>` (a live chart in the
+browser). Plain-English names (`calc.average`, `calc.crossesAbove`...) and `formula("...")` exist beside the Pine ones;
+write the Pine names for a port.
 
 Bars are `{ time, open, high, low, close, volume }`, oldest first, `time` in UNIX seconds. The chart context
 (4th argument) gives the timeframe, time zone and session that `request.security`, `time()` and

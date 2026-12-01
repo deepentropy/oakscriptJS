@@ -33,6 +33,7 @@ import {
 } from './index.js';
 
 const USAGE = `Usage: oakscript check <script.js> [options]
+       oakscript preview <script.js | indicator.json>   (a live chart in the browser: oakscript preview --help)
 
 Runs an OakScript script like a host (declarations, then a run on bars) and reports its inputs, outputs, values,
 signals, trades, errors with their line, and warnings for the mistakes that give no error.

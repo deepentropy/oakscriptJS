@@ -167,7 +167,16 @@ import { sessionPeriods, type SessionPeriods } from '../session/context.js';
 
 /** Everything one run of a script produced. */
 export interface ScriptRunResult {
-  metadata: { title: string; shortTitle?: string; overlay: boolean; precision?: number; format?: string; scale?: 'right' | 'left' | 'none' };
+  metadata: {
+    title: string;
+    shortTitle?: string;
+    overlay: boolean;
+    precision?: number;
+    format?: string;
+    scale?: 'right' | 'left' | 'none';
+    /** indicator(..., { pane }) when the script gives it (not PineScript); `overlay` is the pane it gave. */
+    pane?: 'price' | 'separate' | 'auto';
+  };
   inputConfig: InputConfig[];
   plotConfig: PlotConfig[];
   hlineConfig: HLineConfig[];
@@ -291,6 +300,14 @@ interface Collector {
   strategy?: StrategyRun;
   /** Strict mode (`ScriptOptions.strict`): mistakes are errors. */
   strict: boolean;
+  /** indicator(..., { pane: 'auto' }): the pane is chosen from the plotted values at the end of the run. */
+  paneAuto?: boolean;
+  /** indicator(..., { pane }) as given. */
+  pane?: 'price' | 'separate' | 'auto';
+  /** Plot ids taken (`ScriptOptions.plotIds` 'title'). */
+  plotIdsTaken?: Set<string>;
+  /** Plots that took a colour of the palette so far. */
+  paletteUsed?: number;
 }
 
 /** State of the strategy of the current run. */
@@ -492,6 +509,34 @@ function runWarnings(): string[] {
   return out;
 }
 
+/**
+ * indicator(..., { pane: 'auto' }): the plots belong on the price chart when nine values in ten (all plots together) are
+ * within the price range of the bars, widened by a quarter on each side (plots with display 'none' do not count); a script
+ * without plots goes on the price chart.
+ */
+function plotsOnPrices(c: Collector): boolean {
+  const b = ctxBars.bars;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const bar of b) {
+    if (bar.low < lo) lo = bar.low;
+    if (bar.high > hi) hi = bar.high;
+  }
+  if (!(hi >= lo)) return true;
+  const margin = (hi - lo) * 0.25;
+  let inside = 0;
+  let total = 0;
+  // the plots shown on the chart only (display 'none': values for alerts or other scripts)
+  const shown = c.plotConfig.filter((p) => p.display !== 'none').map((p) => c.plots[p.id] ?? []);
+  for (const points of shown) {
+    for (const p of points) {
+      total++;
+      if (p.value >= lo - margin && p.value <= hi + margin) inside++;
+    }
+  }
+  return total === 0 || inside >= total * 0.9;
+}
+
 // ── Host entry ───────────────────────────────────────────────────────────────
 
 /** What the host passes to its strategy engine factory when the script declares strategy(). */
@@ -516,7 +561,21 @@ export interface ScriptOptions {
    * colour. Default false (PineScript behaviour); {@link defineIndicator} turns it on.
    */
   strict?: boolean;
+  /**
+   * Colours of the plots that give none: true for {@link DEFAULT_PALETTE} (each plot without a colour takes the next
+   * one), or a list of colours. Default false: every plot without a colour is blue, as in PineScript.
+   */
+  palette?: boolean | readonly string[];
+  /**
+   * The ids of the plots in `plotConfig` and `result.plots`: 'index' (default, as PineScript numbers them: plot0,
+   * plot1...) or 'title' (made from the title as the inputs' ids are: "Fast MA" gives fast_ma), which stay the same when
+   * plots are added or moved.
+   */
+  plotIds?: 'index' | 'title';
 }
+
+/** The colours given in turn to plots without a colour when `ScriptOptions.palette` is true. */
+export const DEFAULT_PALETTE: readonly string[] = ['#2962FF', '#FF6D00', '#00897B', '#AB47BC', '#F23645', '#43A047', '#FBC02D', '#8D6E63'];
 
 /** A mistake found in strict mode (see `ScriptOptions.strict`): the message says what to change. */
 export class ScriptError extends Error {
@@ -665,6 +724,7 @@ function runBody(
     }
     if (missingSymbols.length) throw new MissingSymbolDataError(missingSymbols);
     if (ctx.strict) checkInputNames(ctx, inputs);
+    if (ctx.paneAuto) ctx.overlay = plotsOnPrices(ctx);
     // the outputs read the drawings: not a drawing of the script
     if (inc) incremental.bodyDone();
     const c = ctx;
@@ -676,6 +736,7 @@ function runBody(
         precision: c.precision,
         format: c.format,
         ...(c.scale ? { scale: c.scale } : {}),
+        ...(c.pane ? { pane: c.pane } : {}),
       },
       inputConfig: c.inputConfig,
       plotConfig: c.plotConfig,
@@ -1307,6 +1368,11 @@ export interface IndicatorOptions {
   max_boxes_count?: number;
   /** Polylines kept before the oldest are deleted (default 50). */
   max_polylines_count?: number;
+  /**
+   * Not in PineScript, instead of `overlay`: 'price' (on the price chart), 'separate' (its own pane) or 'auto' (chosen
+   * from the plotted values: on the price chart when they are prices, an average; in its own pane otherwise, an RSI).
+   */
+  pane?: 'price' | 'separate' | 'auto';
 }
 
 /** PineScript `indicator()` — declares the script's metadata. */
@@ -1315,7 +1381,15 @@ export function indicator(title: string, options: IndicatorOptions = {}): void {
   declare(c, 'indicator');
   c.title = title;
   c.shortTitle = options.shorttitle;
-  c.overlay = options.overlay ?? false;
+  if (options.pane !== undefined) {
+    if (!['price', 'separate', 'auto'].includes(options.pane)) {
+      throw new ScriptError(`indicator(): pane is 'price', 'separate' or 'auto', got ${shown(options.pane)}.`);
+    }
+    if (options.overlay !== undefined) throw new ScriptError('indicator(): give overlay or pane, not both.');
+  }
+  c.overlay = options.pane === 'price' ? true : options.pane === undefined ? (options.overlay ?? false) : false;
+  c.paneAuto = options.pane === 'auto';
+  c.pane = options.pane;
   c.precision = options.precision;
   c.format = options.format;
   c.scale = options.scale;
@@ -1352,6 +1426,11 @@ export interface InputOptions {
    * (`active: 'ma_1'`, `active: { input: 'type', ne: 'None' }`)
    */
   active?: boolean | InputCondition;
+  /**
+   * Not in PineScript: the id of the input (letters, digits and _), the name its value has in the inputs given to the
+   * run. Default: made from the title ("Fast length" gives fast_length), which changes when the title changes.
+   */
+  id?: string;
 }
 
 export interface NumericInputOptions extends InputOptions {
@@ -1422,6 +1501,7 @@ function common(opts: InputOptions): Partial<InputConfig> {
   if (opts.confirm !== undefined) out.confirm = opts.confirm;
   if (opts.display !== undefined) out.display = opts.display;
   if (opts.active !== undefined) out.active = opts.active;
+  if (opts.id !== undefined) out.id = opts.id;
   return out;
 }
 
@@ -1429,8 +1509,19 @@ function common(opts: InputOptions): Partial<InputConfig> {
  *  host-supplied override when present, else the default). */
 function registerInput<T>(config: Omit<InputConfig, 'id'>, fallbackId: string): T {
   const c = collector();
-  const id = slugId(config.title, fallbackId, c.inputIds);
-  c.inputConfig.push({ id, ...config });
+  const wanted = (config as Partial<InputConfig>).id;
+  let id: string;
+  if (wanted !== undefined) {
+    if (typeof wanted !== 'string' || !/^[A-Za-z_]\w*$/.test(wanted)) {
+      throw new ScriptError(`input id ${shown(wanted)}: letters, digits and _ only, not starting with a digit, e.g. "fast_length".`);
+    }
+    if (c.inputIds.has(wanted)) throw new ScriptError(`Two inputs have the id "${wanted}": give each its own.`);
+    c.inputIds.add(wanted);
+    id = wanted;
+  } else {
+    id = slugId(config.title, fallbackId, c.inputIds);
+  }
+  c.inputConfig.push({ ...config, id });
   c.defaultInputs[id] = config.defval;
   const value = c.inputValues[id];
   if (c.strict && value !== undefined) checkInputValue({ id, ...config }, id, value);
@@ -1449,7 +1540,7 @@ function registerNumeric(type: 'int' | 'float' | 'price', defval: number, title?
 /** Named arguments of an input: its options, with `title` (and `defval` when every argument is named). */
 type InputArgs<O, D> = O & { title?: string; defval?: D };
 
-const COMMON_INPUT_KEYS = ['tooltip', 'inline', 'group', 'confirm', 'display', 'active'] as const;
+const COMMON_INPUT_KEYS = ['tooltip', 'inline', 'group', 'confirm', 'display', 'active', 'id'] as const;
 /** The PineScript arguments of each input kind (named arguments are checked against them). */
 const INPUT_KEYS: Record<string, readonly string[]> = {
   int: ['defval', 'title', 'minval', 'maxval', 'step', 'options', ...COMMON_INPUT_KEYS],
@@ -1723,7 +1814,7 @@ function strictNamespace<T extends object>(name: string, members: T): T {
  * every bar (slow) and returns a Series, not the value of the bar, and it has no per-bar history: the call throws
  * with the fix.
  */
-function outsideBarLoops<T extends Record<string, unknown>>(members: T): T {
+function outsideBarLoops<T extends Record<string, unknown>>(members: T, ns = 'ta'): T {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(members)) {
     if (typeof value !== 'function') {
@@ -1734,8 +1825,8 @@ function outsideBarLoops<T extends Record<string, unknown>>(members: T): T {
     out[key] = function (this: unknown, ...args: unknown[]) {
       if (currentBar >= 0) {
         throw new Error(
-          `ta.${key}() was called inside eachBar(): a ta.* call computes the whole Series at once. ` +
-            `Compute it before the loop (const x = ta.${key}(...)) and read the bar's value with c.get(x). ` +
+          `${ns}.${key}() was called inside eachBar(): a ${ns}.* call computes the whole Series at once. ` +
+            `Compute it before the loop (const x = ${ns}.${key}(...)) and read the bar's value with c.get(x). ` +
             'For a Pine ta.* call inside an if block or a for loop, use the callsite.* call sites.'
         );
       }
@@ -2075,6 +2166,16 @@ export const color = strictNamespace('color', {
   new: colorCore.new_color,
   from_gradient: fromGradient,
   when: colorWhen,
+  /**
+   * Not in PineScript: the colour faded by `amount`, from 0 (unchanged) to 1 (invisible): `color.fade(color.red, 0.8)`
+   * is `color.new(color.red, 80)`.
+   */
+  fade: (c: string, amount: number): string => {
+    if (typeof amount !== 'number' || !(amount >= 0 && amount <= 1)) {
+      throw new ScriptError(`color.fade(): the amount is from 0 (unchanged) to 1 (invisible), got ${shown(amount)}.`);
+    }
+    return colorCore.new_color(c, amount * 100);
+  },
 });
 
 // ── Drawing declarations ─────────────────────────────────────────────────────
@@ -2126,9 +2227,16 @@ function plotImpl(source: Series | number, title: string = DEFAULT_OUTPUT_TITLES
   if (!(series instanceof Series)) {
     throw new TypeError(`plot(): the value to plot is a series (close, ta.sma(close, 14)...) or a number, got ${shown(source)}.`);
   }
-  const id = `plot${c.plotConfig.length}`;
+  const id = scriptOptions.plotIds === 'title' ? slugId(title, `plot${c.plotConfig.length}`, (c.plotIdsTaken ??= new Set())) : `plot${c.plotConfig.length}`;
   const perBar = Array.isArray(options.color) ? options.color : undefined;
-  const staticColor = typeof options.color === 'string' ? options.color : (perBar?.[perBar.length - 1] ?? '#2962FF');
+  const palette = scriptOptions.palette === true ? DEFAULT_PALETTE : Array.isArray(scriptOptions.palette) && scriptOptions.palette.length ? scriptOptions.palette : null;
+  let fallback = '#2962FF';
+  if (palette && options.color === undefined) {
+    const k = c.paletteUsed ?? 0;
+    c.paletteUsed = k + 1;
+    fallback = palette[k % palette.length]!;
+  }
+  const staticColor = typeof options.color === 'string' ? options.color : (perBar?.[perBar.length - 1] ?? fallback);
   c.plotConfig.push({
     id,
     title,
@@ -5142,6 +5250,80 @@ export const math = strictNamespace('math', {
     return number instanceof Series ? mathCore.round_to_mintick(number, tick) : mathCore.round_to_mintick(number, tick);
   }) as typeof mathCore.round_to_mintick,
 });
+// ── calc: plain-English names ────────────────────────────────────────────────
+
+/** A number as a Series of the bars of the run. */
+const asSeries = (v: Series | number): Series => (typeof v === 'number' ? Series.constant(ctxBars, v) : v);
+
+/** The kinds of `calc.average()`. */
+const AVERAGE_KINDS: Record<string, (s: Series, n: number) => Series> = {
+  simple: (s, n) => taSeries.sma(s, n),
+  exponential: (s, n) => taSeries.ema(s, n),
+  weighted: (s, n) => taSeries.wma(s, n),
+  smoothed: (s, n) => taSeries.rma(s, n),
+  hull: (s, n) => taSeries.hma(s, n),
+  'volume-weighted': (s, n) => ta.vwma(s, n),
+};
+
+function checkLength(fn: string, length: unknown): number {
+  if (typeof length !== 'number' || !Number.isInteger(length) || length < 1) {
+    throw new ScriptError(`calc.${fn}(): the length is a whole number of bars, 1 or more, got ${shown(length)}.`);
+  }
+  return length;
+}
+
+/**
+ * Not in PineScript: plain-English names for the most used calculations, beside the PineScript ones (`ta.*`). They
+ * take Series or numbers and give a Series; a condition gives 1 where true and 0 where false.
+ */
+export const calc = strictNamespace('calc', outsideBarLoops({
+  /** Moving average of the last `length` values: kind 'simple' (default), 'exponential', 'weighted', 'smoothed', 'hull' or 'volume-weighted'. */
+  average(source: Series | number, length: number, kind: string = 'simple'): Series {
+    const fn = AVERAGE_KINDS[kind];
+    if (!fn) throw new ScriptError(`calc.average(): the kind is one of ${Object.keys(AVERAGE_KINDS).map((k) => `'${k}'`).join(', ')}, got ${shown(kind)}.`);
+    return fn(asSeries(source), checkLength('average', length));
+  },
+  /** 1 on the bar where `a` crosses above `b`. */
+  crossesAbove: (a: Series | number, b: Series | number): Series => ta.crossover(asSeries(a), b),
+  /** 1 on the bar where `a` crosses below `b`. */
+  crossesBelow: (a: Series | number, b: Series | number): Series => ta.crossunder(asSeries(a), b),
+  /** 1 on the bar where `a` and `b` cross, either way. */
+  crosses: (a: Series | number, b: Series | number): Series => ta.cross(asSeries(a), asSeries(b)),
+  /** 1 where `a` is above `b`. */
+  above: (a: Series | number, b: Series | number): Series => asSeries(a).gt(b),
+  /** 1 where `a` is below `b`. */
+  below: (a: Series | number, b: Series | number): Series => asSeries(a).lt(b),
+  /** 1 where `value` is between `low` and `high` (both included). */
+  between: (value: Series | number, lowLimit: Series | number, highLimit: Series | number): Series =>
+    asSeries(value).gte(lowLimit).and(asSeries(value).lte(highLimit)),
+  /** The value `bars` bars before (1: the previous bar). */
+  previous: (source: Series | number, bars: number = 1): Series => asSeries(source).offset(checkLength('previous', bars)),
+  /** The difference with the value `bars` bars before. */
+  change: (source: Series | number, bars: number = 1): Series => taSeries.change(asSeries(source), checkLength('change', bars)),
+  /** The change in percent since `bars` bars before. */
+  percentChange: (source: Series | number, bars: number = 1): Series => {
+    const s = asSeries(source);
+    const before = s.offset(checkLength('percentChange', bars));
+    return s.sub(before).div(before).mul(100);
+  },
+  /** The highest value of the last `length` bars. */
+  highest: (source: Series | number, length: number): Series => ta.highest(asSeries(source), checkLength('highest', length)),
+  /** The lowest value of the last `length` bars. */
+  lowest: (source: Series | number, length: number): Series => ta.lowest(asSeries(source), checkLength('lowest', length)),
+  /** 1 when the value rose on each of the last `bars` bars. */
+  isRising: (source: Series | number, bars: number = 1): Series => taSeries.rising(asSeries(source), checkLength('isRising', bars)),
+  /** 1 when the value fell on each of the last `bars` bars. */
+  isFalling: (source: Series | number, bars: number = 1): Series => taSeries.falling(asSeries(source), checkLength('isFalling', bars)),
+  /** Standard deviation of the last `length` values. */
+  standardDeviation: (source: Series | number, length: number): Series => taSeries.stdev(asSeries(source), checkLength('standardDeviation', length)),
+  /** `whenTrue` where the condition holds, else `whenFalse`. */
+  ifElse: (condition: Series | number, whenTrue: Series | number, whenFalse: Series | number): Series => asSeries(condition).iff(whenTrue, whenFalse),
+  /** 1 where every condition holds. */
+  all: (...conditions: Array<Series | number>): Series => conditions.map(asSeries).reduce((x, y) => x.and(y)),
+  /** 1 where one of the conditions holds. */
+  any: (...conditions: Array<Series | number>): Series => conditions.map(asSeries).reduce((x, y) => x.or(y)),
+}, 'calc'));
+
 export * as compare from '../compare/index.js';
 export { isInputActive } from '../runtime/input-active.js';
 export type {
@@ -5190,3 +5372,16 @@ export {
   type IndicatorDefinition,
   type IndicatorLiveRun,
 } from './define.js';
+export { formula, evaluateFormula, FORMULA_FUNCTIONS, type FormulaVariables } from './formula.js';
+export {
+  defineIndicatorFromJson,
+  indicatorBodyFromJson,
+  checkIndicatorJson,
+  type IndicatorJson,
+  type JsonInput,
+  type JsonPlot,
+  type JsonLevel,
+  type JsonFill,
+  type JsonSignal,
+  type JsonColorRule,
+} from './json.js';

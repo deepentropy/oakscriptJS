@@ -72,6 +72,14 @@ declare global {
   const MissingSymbolDataError: typeof S.MissingSymbolDataError;
   const ScriptError: typeof S.ScriptError;
   const defineIndicator: typeof S.defineIndicator;
+  const defineIndicatorFromJson: typeof S.defineIndicatorFromJson;
+  const indicatorBodyFromJson: typeof S.indicatorBodyFromJson;
+  const checkIndicatorJson: typeof S.checkIndicatorJson;
+  const formula: typeof S.formula;
+  const evaluateFormula: typeof S.evaluateFormula;
+  const FORMULA_FUNCTIONS: typeof S.FORMULA_FUNCTIONS;
+  const calc: typeof S.calc;
+  const DEFAULT_PALETTE: typeof S.DEFAULT_PALETTE;
   const timeframe: typeof S.timeframe;
   const syminfo: typeof S.syminfo;
   const year: typeof S.year;

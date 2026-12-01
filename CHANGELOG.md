@@ -21,6 +21,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Beginner pages: [Your first indicator in 5 minutes](docs/first-indicator.md) and [eleven recipes](docs/recipes.md),
   run by the tests.
 
+- Plain-English names: `calc.*` (`calc.average(source, length, kind)`, `calc.crossesAbove`, `calc.percentChange`...)
+  and `color.fade(color, 0..1)`.
+- `formula(text, variables?)`: a calculation as text (`"rsi(close, length) > 70"`), parsed, never run as code, with a
+  caret under a mistake; `FORMULA_FUNCTIONS` lists its functions.
+- `indicator(title, { pane: 'price' | 'separate' | 'auto' })`: 'auto' chooses the pane from the plotted values.
+- `input.*(..., { id })`: an input id that does not change with the title.
+- `ScriptOptions.palette` (different colours for plots without one; on in `defineIndicator`) and
+  `ScriptOptions.plotIds: 'title'` (plot ids made from the titles).
+- Indicators in JSON: `defineIndicatorFromJson`, `indicatorBodyFromJson`, `checkIndicatorJson` (settings, named
+  formulas, plots, levels, fills, signals and alerts, background and bar colours); page
+  [Indicators without code](docs/no-code.md).
+- `oakscript preview <file.js | file.json>`: a live chart in the browser, drawn again on each save, with the settings
+  beside it.
+
 ### Fixed
 
 - `plot()` of a number (`plot(50)`) draws a flat line; it threw "series.toArray is not a function".

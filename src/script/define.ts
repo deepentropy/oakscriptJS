@@ -36,6 +36,13 @@ export interface DefineIndicatorOptions {
    * Give `() => {}` to keep them quiet; `run()` returns them too.
    */
   onWarning?: ((message: string) => void) | null;
+  /**
+   * Colours of the plots that give none (default true: each takes the next colour of `DEFAULT_PALETTE`; false: all blue,
+   * as in PineScript; or a list of colours).
+   */
+  palette?: boolean | readonly string[];
+  /** Plot ids: 'index' (default: plot0, plot1...) or 'title' (made from the titles: "Fast MA" gives fast_ma). */
+  plotIds?: 'index' | 'title';
 }
 
 /** What a calculation returns: the plots by plot id, markers, colours and drawings (`IndicatorResult`). */
@@ -80,11 +87,15 @@ export interface IndicatorDefinition {
   createRun(inputs?: Record<string, unknown>, chart?: ChartContext): IndicatorLiveRun;
 }
 
-/** Two bars are enough to read the declarations of a script. */
-const PROBE_BARS: Bar[] = [
-  { time: 86400, open: 10, high: 12, low: 9, close: 11, volume: 100 },
-  { time: 172800, open: 11, high: 13, low: 10, close: 12, volume: 100 },
-];
+/**
+ * The sample bars on which the declarations are read: 200 days of prices around 5000, far from the 0-100 range of
+ * oscillators, so that indicator(..., { pane: 'auto' }) tells a price line from an oscillator.
+ */
+const PROBE_BARS: Bar[] = Array.from({ length: 200 }, (_, i) => {
+  const close = 5000 + 300 * Math.sin(i / 9) + 120 * Math.sin(i / 3.1) + i;
+  const open = 5000 + 300 * Math.sin((i - 1) / 9) + 120 * Math.sin((i - 1) / 3.1) + i - 1;
+  return { time: 86400 * (i + 1), open, high: Math.max(open, close) + 25, low: Math.min(open, close) - 25, close, volume: 1e6 + 2e5 * Math.sin(i / 5) };
+});
 
 const slug = (title: string): string =>
   title.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'indicator';
@@ -111,13 +122,14 @@ export function defineIndicator(body: () => void, options: DefineIndicatorOption
     throw new TypeError('defineIndicator(): give the script as a function, e.g. defineIndicator(() => { indicator("My indicator"); plot(close); }).');
   }
   const strict = options.strict ?? true;
+  const runOptions = { strict, palette: options.palette ?? true, plotIds: options.plotIds ?? 'index' } as const;
   const warn = options.onWarning === undefined ? (m: string) => console.warn(m) : options.onWarning;
   let probe: ScriptRunResult | null = null;
   const declared = (): ScriptRunResult => {
     if (probe) return probe;
     let run: ScriptRunResult;
     try {
-      run = executeScript(body, PROBE_BARS, {}, {}, { strict });
+      run = executeScript(body, PROBE_BARS, {}, {}, runOptions);
     } catch (err) {
       if (err instanceof ScriptError) throw err;
       const why = err instanceof Error ? err.message : String(err);
@@ -130,13 +142,19 @@ export function defineIndicator(body: () => void, options: DefineIndicatorOption
     probe = run;
     return run;
   };
-  const report = (run: ScriptRunResult): ScriptRunResult => {
-    if (warn) for (const w of run.warnings) warn(`${declared().metadata.title}: ${w}`);
+  const report = <R extends ScriptRunResult>(run: R): R => {
+    const d = declared();
+    // pane 'auto': the pane chosen on the sample bars, whatever the bars of the run
+    if (d.metadata.pane === 'auto') {
+      run.metadata.overlay = d.metadata.overlay;
+      if (run.result.metadata) run.result.metadata.overlay = d.metadata.overlay;
+    }
+    if (warn) for (const w of run.warnings) warn(`${d.metadata.title}: ${w}`);
     return run;
   };
   const execute = (bars: Bar[], inputs: Record<string, unknown> = {}, chart: ChartContext = {}): ScriptRunResult => {
     declared();
-    return report(executeScript(body, bars, inputs, chart, { strict }));
+    return report(executeScript(body, bars, inputs, chart, runOptions));
   };
   return {
     get id() {
@@ -183,10 +201,10 @@ export function defineIndicator(body: () => void, options: DefineIndicatorOption
     run: execute,
     createRun(inputs = {}, chart = {}) {
       declared();
-      const live = createScriptRun(body, inputs, chart, { strict });
+      const live = createScriptRun(body, inputs, chart, runOptions);
       return {
         update(bars: Bar[], next?: ChartContext) {
-          const u = report(live.update(bars, next)) as ReturnType<typeof live.update>;
+          const u = report(live.update(bars, next));
           return Object.assign(u.result, { from: u.from });
         },
         get fullRunReason() {
