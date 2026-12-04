@@ -711,28 +711,31 @@ export function pivotlow(source: Series, leftbars: number | Series, rightbars: n
   return Series.fromArray(bars, result);
 }
 
+/** A condition value is true when it is non-zero and not NaN, as in `iff()`. */
+const isTrue = (v: number): boolean => v !== 0 && !Number.isNaN(v);
+
 /**
  * Bars Since condition was true
- * @param condition - Boolean series (1/0 values)
+ * @param condition - Condition series: true where non-zero and not NaN
  * @returns Series with bar count since condition was last true
  */
 export function barssince(condition: Series): Series {
   const bars = condition.bars as Bar[];
-  const boolValues = condition.toArray().map(v => v === 1);
+  const boolValues = condition.toArray().map(isTrue);
   const result = taCore.barssince(boolValues);
   return Series.fromArray(bars, result);
 }
 
 /**
  * Value When condition was true
- * @param condition - Boolean series (1/0 values)
+ * @param condition - Condition series: true where non-zero and not NaN
  * @param source - Source series to extract values from
  * @param occurrence - Which occurrence to use (0 = most recent)
  * @returns Series with values from source when condition was true
  */
 export function valuewhen(condition: Series, source: Series, occurrence: number): Series {
   const bars = condition.bars as Bar[];
-  const boolValues = condition.toArray().map(v => v === 1);
+  const boolValues = condition.toArray().map(isTrue);
   const result = taCore.valuewhen(boolValues, source.toArray(), occurrence);
   return Series.fromArray(bars, result);
 }

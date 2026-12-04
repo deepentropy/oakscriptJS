@@ -628,6 +628,7 @@ export class Series {
    */
   offset(offset: number): Series {
     if (offset < 0) throw new RangeError(`Series.offset(${offset}): the offset cannot be negative (it would read a future bar).`);
+    if (!Number.isInteger(offset)) throw new RangeError(`Series.offset(${offset}): the offset is a whole number of bars.`);
     // PineScript runtime error RE10008: a script series keeps at most 5000 bars of history
     if (offset > MAX_BARS_BACK && !this.fullHistory) throw new Error(historyError(0, Math.floor(offset)));
     return new Series(this.dataSource, (_bar, i, data) => {

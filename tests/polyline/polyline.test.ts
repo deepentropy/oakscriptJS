@@ -24,7 +24,7 @@ describe('Polyline Functions', () => {
       expect(pl.curved).toBe(false);
       expect(pl.closed).toBe(false);
       expect(pl.xloc).toBe('bar_index');
-      expect(pl.line_color).toBe('#2196F3');
+      expect(pl.line_color).toBe('#2962FF');
       expect(pl.fill_color).toBeNull();
       expect(pl.line_style).toBe('solid');
       expect(pl.line_width).toBe(1);

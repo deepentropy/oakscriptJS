@@ -66,33 +66,32 @@ export function rgb(red: simple_int, green: simple_int, blue: simple_int, transp
 /**
  * Creates a color from a hexadecimal string with optional transparency.
  *
- * @param hex - Hex color string (with or without '#' prefix, e.g., "#FF0000" or "FF0000")
- * @param transp - Optional transparency (0-100). 0 = opaque, 100 = fully transparent
+ * @param hex - Hex colour, with or without '#': "#RGB", "#RGBA", "#RRGGBB" or "#RRGGBBAA" (any case).
+ * @param transp - Optional transparency (0-100). 0 = opaque, 100 = fully transparent. Given, it replaces the alpha
+ *   of a 4- or 8-digit hex.
  * @returns Color string in rgb() or rgba() format
- *
- * @remarks
- * - Accepts hex strings with or without '#' prefix
- * - Case-insensitive (accepts both "FF0000" and "ff0000")
- * - Must be 6 characters (excluding '#')
- * - Format: RRGGBB where each component is 00-FF
+ * @throws RangeError when `hex` is not a hex colour of 3, 4, 6 or 8 digits.
  *
  * @example
  * ```js
- * color.from_hex("#FF0000") // Returns: "rgb(255, 0, 0)" - Red
- * color.from_hex("00FF00", 50) // Returns: "rgba(0, 255, 0, 0.5)" - Semi-transparent green
- * color.from_hex("#0000FF") // Returns: "rgb(0, 0, 255)" - Blue
- * color.from_hex("FFA500") // Returns: "rgb(255, 165, 0)" - Orange
+ * color.from_hex("#FF0000") // "rgb(255, 0, 0)" - Red
+ * color.from_hex("00FF00", 50) // "rgba(0, 255, 0, 0.5)" - Semi-transparent green
+ * color.from_hex("#FFF") // "rgb(255, 255, 255)" - White
+ * color.from_hex("#0000FF80") // "rgba(0, 0, 255, 0.502)" - Blue, half transparent
  * ```
  */
 export function from_hex(hex: string, transp?: simple_float): string {
-  // Remove # if present
-  hex = hex.replace('#', '');
-
-  const r = parseInt(hex.substring(0, 2), 16);
-  const g = parseInt(hex.substring(2, 4), 16);
-  const b = parseInt(hex.substring(4, 6), 16);
-
-  return rgb(r, g, b, transp);
+  const digits = String(hex).trim().replace(/^#/, '');
+  if (!/^(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(digits)) {
+    throw new RangeError(`color.from_hex(): "${hex}" is not a hex colour (#RGB, #RGBA, #RRGGBB or #RRGGBBAA).`);
+  }
+  // #RGB / #RGBA: each digit stands for two
+  const full = digits.length <= 4 ? digits.replace(/./g, (d) => d + d) : digits;
+  const part = (k: number): number => parseInt(full.substring(2 * k, 2 * k + 2), 16);
+  const alpha = full.length === 8 ? part(3) : 255;
+  // the alpha as a transparency, to 2 decimals (rgb() turns it back into an alpha)
+  const fromAlpha = alpha === 255 ? undefined : Math.round((1 - alpha / 255) * 10000) / 100;
+  return rgb(part(0), part(1), part(2), transp ?? fromAlpha);
 }
 
 /**

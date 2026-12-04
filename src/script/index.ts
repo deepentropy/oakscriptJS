@@ -2213,6 +2213,8 @@ function stepped<R>(
 }
 
 const at = (v: number[][], k: number, i: number): number => v[k]![i]!;
+/** A condition is true on a bar when its value is non-zero and not NaN, as in `iff()`. */
+const truthAt = (v: number[][], k: number, i: number): boolean => { const x = v[k]![i]!; return x !== 0 && !Number.isNaN(x); };
 
 /** The ta.* calls computed bar by bar in an incremental run (a length given as a Series uses the array function). */
 const steppedTa = {
@@ -2259,9 +2261,9 @@ const steppedTa = {
     stepped('cross', taStep.cross, typeof b === 'number' ? [a] : [a, b],
       (v, i) => [at(v, 0, i), typeof b === 'number' ? b : at(v, 1, i)], 1, () => taSeries.cross(a, b)),
   barssince: (condition: Series): Series =>
-    stepped('barssince', taStep.barssince, [condition], (v, i) => [at(v, 0, i) === 1], 1, () => taSeries.barssince(condition)),
+    stepped('barssince', taStep.barssince, [condition], (v, i) => [truthAt(v, 0, i)], 1, () => taSeries.barssince(condition)),
   valuewhen: (condition: Series, source: Series, occurrence: number): Series =>
-    stepped('valuewhen', () => taStep.valuewhen(occurrence), [condition, source], (v, i) => [at(v, 0, i) === 1, at(v, 1, i)], 1,
+    stepped('valuewhen', () => taStep.valuewhen(occurrence), [condition, source], (v, i) => [truthAt(v, 0, i), at(v, 1, i)], 1,
       () => taSeries.valuewhen(condition, source, occurrence)),
   macd: (source: Series, fastLength: number, slowLength: number, signalLength: number): [Series, Series, Series] =>
     stepped('macd', () => taStep.macd(fastLength, slowLength, signalLength), [source], (v, i) => [at(v, 0, i)], 3, () =>
@@ -2323,8 +2325,12 @@ const taMembers = strictNamespace('ta', outsideBarLoops({
     basePeriods: number,
     laggingSpan2Periods: number,
     displacement: number
-  ): [Series, Series, Series, Series, Series] =>
-    taSeries.ichimoku(bars(), conversionPeriods, basePeriods, laggingSpan2Periods, displacement),
+  ): [Series, Series, Series, Series, Series] => {
+    // The library's lagging span is the close of a later bar: a script gets the close, drawn back with a plot offset,
+    // so that no value reads a future bar.
+    const [conversion, base, leadA, leadB] = taSeries.ichimoku(bars(), conversionPeriods, basePeriods, laggingSpan2Periods, displacement);
+    return [conversion, base, leadA, leadB, close];
+  },
   /** `ta.highest(source, length)` or `ta.highest(length)` (source = high). */
   highest: (sourceOrLength: Series | number, length?: number | Series): Series => {
     const source = typeof sourceOrLength === 'number' ? high : sourceOrLength;
@@ -5835,7 +5841,11 @@ export const linefill = linefillNs as typeof linefillNs & {
   new: ((args: LinefillNewArgs) => Linefill) & ((line1: Line, line2: Line, args: LinefillNewArgs) => Linefill);
 };
 
-const polylineNs: DrawingNamespace<typeof polylineCore, Polyline> = drawings('polyline', { ...polylineCore }, () => polylineCore.all());
+// clear_all / reset_id_counter reset the module between tests: not for scripts
+const { clear_all: _clearAll, reset_id_counter: _resetIds, ...polylineMembers } = polylineCore;
+void _clearAll;
+void _resetIds;
+const polylineNs: DrawingNamespace<Omit<typeof polylineCore, 'clear_all' | 'reset_id_counter'>, Polyline> = drawings('polyline', polylineMembers, () => polylineCore.all());
 /**
  * Shapes through many chart points, straight or curved, open or closed and filled: `polyline.new()`,
  * `polyline.delete()`, `polyline.all`.
@@ -6119,9 +6129,11 @@ export type {
   StrategyVariable,
 } from '../strategy/index.js';
 
-const { saveRandom: _saveRandom, restoreRandom: _restoreRandom, ...mathScript } = mathCore;
+// the run manages the random generators: a script that reset them would restart every seeded sequence mid-run
+const { saveRandom: _saveRandom, restoreRandom: _restoreRandom, resetRandom: _resetRandom, ...mathScript } = mathCore;
 void _saveRandom;
 void _restoreRandom;
+void _resetRandom;
 /**
  * Math functions and constants for numbers and Series: rounding, min and max, powers and logarithms, trigonometry,
  * random numbers, `math.pi`... A Series argument gives a Series, numbers give a number. `math.round_to_mintick`
@@ -6132,7 +6144,7 @@ void _restoreRandom;
  * plot(math.round(ta.sma(range, 10), 2), "Body");
  * ```
  */
-export const math: Omit<typeof mathCore, 'saveRandom' | 'restoreRandom'> = strictNamespace('math', {
+export const math: Omit<typeof mathCore, 'saveRandom' | 'restoreRandom' | 'resetRandom'> = strictNamespace('math', {
   ...mathScript,
   // the generators start again on each run: a resumed run would draw other numbers (#206)
   random: ((min?: number, max?: number, seed?: number) => {
@@ -6196,11 +6208,11 @@ const calcMembers = strictNamespace('calc', outsideBarLoops({
   previous: (source: Series | number, bars: number = 1): Series => asSeries(source).offset(checkLength('previous', bars)),
   /** The difference with the value `bars` bars before. */
   change: (source: Series | number, bars: number = 1): Series => taSeries.change(asSeries(source), checkLength('change', bars)),
-  /** The change in percent since `bars` bars before. */
+  /** The change in percent since `bars` bars before; NaN when the earlier value is 0. */
   percentChange: (source: Series | number, bars: number = 1): Series => {
     const s = asSeries(source);
     const before = s.offset(checkLength('percentChange', bars));
-    return s.sub(before).div(before).mul(100);
+    return before.eq(0).iff(NaN, s.sub(before).div(before).mul(100));
   },
   /** The highest value of the last `length` bars. */
   highest: (source: Series | number, length: number): Series => ta.highest(asSeries(source), checkLength('highest', length)),

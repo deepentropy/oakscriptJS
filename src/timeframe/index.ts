@@ -28,6 +28,17 @@ const UNIT_SECONDS: Record<string, number> = {
 /** Second-based timeframes that `from_seconds` can return. */
 const SECOND_TIMEFRAMES = [1, 5, 10, 15, 30];
 
+/** Multiplier and unit of a timeframe string: the multiplier before the unit ("30S") or after it ("S30"), as
+ *  PineScript accepts both; the unit is '' for minutes. */
+function parseTimeframe(timeframe: string): { multiplier: number; unit: string } {
+  const text = timeframe.trim();
+  const before = /^(\d*)([SDWMT]?)$/.exec(text);
+  const after = before ? null : /^([SDWMT])(\d+)$/.exec(text);
+  if (text === '' || (!before && !after)) throw new RangeError(`Invalid timeframe "${timeframe}"`);
+  const [digits, unit] = before ? [before[1]!, before[2]!] : [after![2]!, after![1]!];
+  return { multiplier: digits === '' ? 1 : Number(digits), unit };
+}
+
 /**
  * Converts a timeframe string into seconds.
  *
@@ -51,13 +62,8 @@ export function in_seconds(timeframe: simple_string): int {
   if (text === '') {
     throw new RangeError('timeframe.in_seconds() needs a timeframe: the chart timeframe is not known here');
   }
-  // Multiplier before the unit ("30S"), or after it ("S30"), as PineScript accepts both.
-  const before = /^(\d*)([SDWMT]?)$/.exec(text);
-  const after = before ? null : /^([SDWMT])(\d+)$/.exec(text);
-  if (!before && !after) throw new RangeError(`Invalid timeframe "${timeframe}"`);
-  const [digits, unit] = before ? [before[1]!, before[2]!] : [after![2]!, after![1]!];
+  const { multiplier, unit } = parseTimeframe(timeframe);
   if (unit === 'T') return NaN;
-  const multiplier = digits === '' ? 1 : Number(digits);
   return multiplier * UNIT_SECONDS[unit]!;
 }
 
@@ -124,11 +130,7 @@ export interface TimeframeInfo {
  * @throws RangeError for strings that are not timeframes
  */
 export function info(timeframe: simple_string): TimeframeInfo {
-  const text = timeframe.trim();
-  const m = /^(\d*)([SDWMT]?)$/.exec(text);
-  if (!m || text === '') throw new RangeError(`Invalid timeframe "${timeframe}"`);
-  const unit = m[2]!;
-  const multiplier = m[1] === '' ? 1 : Number(m[1]);
+  const { multiplier, unit } = parseTimeframe(timeframe);
   return {
     period: unit === '' ? String(multiplier) : `${multiplier}${unit}`,
     multiplier,

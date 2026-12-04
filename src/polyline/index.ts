@@ -35,7 +35,7 @@ function generateId(): string {
  * @param closed - When true, the last point is joined back to the first one. Default: false.
  * @param xloc - What the x coordinates of the points are: `xloc.bar_index`, `xloc.bar_time` or `xloc.pane`.
  *   Default: `xloc.bar_index`.
- * @param line_color - Colour of the segments. Default: blue (#2196F3).
+ * @param line_color - Colour of the segments. Default: blue (#2962FF).
  * @param fill_color - Colour that fills the inside of the shape. Default: none.
  * @param line_style - `line.style_solid`, `line.style_dotted` or `line.style_dashed`. Default: `line.style_solid`.
  * @param line_width - Width of the segments in pixels; a width under 1 is drawn as 1. Default: 1.
@@ -56,7 +56,7 @@ export function new_polyline(
   curved: boolean = false,
   closed: boolean = false,
   xloc: 'bar_index' | 'bar_time' | 'pane' = 'bar_index',
-  line_color: color = '#2196F3',
+  line_color: color = '#2962FF',
   fill_color: color | null = null,
   line_style: 'solid' | 'dotted' | 'dashed' = 'solid',
   line_width: number = 1,

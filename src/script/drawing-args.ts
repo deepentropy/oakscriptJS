@@ -170,7 +170,8 @@ export function drawingNamespace<T extends Record<string, unknown>>(namespace: s
       out[key] = value;
       continue;
     }
-    const name = `${namespace}.${key}`;
+    // `line.new_line` is `line.new` under another name: the same named arguments
+    const name = key === `new_${namespace}` ? `${namespace}.new` : `${namespace}.${key}`;
     const fn = value as (...args: unknown[]) => unknown;
     out[key] = function (this: unknown, ...args: unknown[]) {
       return fn.apply(this, barValues(name, positionalArguments(name, args), currentBar()));

@@ -578,9 +578,9 @@ export interface TaNamespace {
 
   /**
    * Ichimoku cloud lines, computed from the chart high, low and close. The two leading spans are already moved
-   * `displacement` bars forward (their value on a bar comes from `displacement` bars earlier), and the lagging
-   * span is moved `displacement` bars back (its value on a bar is the close `displacement` bars later, so the last
-   * `displacement` bars are `NaN`).
+   * `displacement` bars forward (their value on a bar comes from `displacement` bars earlier). The lagging span is
+   * the close: draw it `displacement` bars back with `plot(lagging, "Lagging", { offset: -displacement })` (no value
+   * of the tuple reads a future bar).
    * @param conversionPeriods - Bars of the conversion line (midpoint of the high-low range), e.g. 9.
    * @param basePeriods - Bars of the base line, e.g. 26.
    * @param laggingSpan2Periods - Bars of the second leading span, e.g. 52.
@@ -588,7 +588,8 @@ export interface TaNamespace {
    * @returns Tuple `[conversion, base, leadA, leadB, lagging]` of Series.
    * @example
    * ```js
-   * const [conversion, base, leadA, leadB] = ta.ichimoku(9, 26, 52, 26);
+   * const [conversion, base, leadA, leadB, lagging] = ta.ichimoku(9, 26, 52, 26);
+   * plot(lagging, "Lagging", { offset: -26 });
    * fill(plot(leadA, "Lead A"), plot(leadB, "Lead B"), { color: color.new(color.teal, 85) });
    * ```
    */
@@ -670,9 +671,9 @@ export interface TaNamespace {
   falling(source: Series, length: number): Series;
 
   /**
-   * Bars since a condition: 0 on a bar where the condition is 1, then 1, 2, 3... until it is 1 again. `NaN`
+   * Bars since a condition: 0 on a bar where the condition is true, then 1, 2, 3... until it is true again. `NaN`
    * until the condition was first true.
-   * @param condition - Series of 1 / 0 (only the value 1 counts as true).
+   * @param condition - Condition Series: true on the bars where it is non-zero and not NaN.
    * @returns Series of bar counts.
    * @example
    * ```js
@@ -684,8 +685,8 @@ export interface TaNamespace {
 
   /**
    * Value when a condition was true: on each bar, the value `source` had on the bar of the `occurrence`-th most
-   * recent bar where the condition was 1. `NaN` while there were not enough such bars.
-   * @param condition - Series of 1 / 0 (only the value 1 counts as true).
+   * recent bar where the condition was true. `NaN` while there were not enough such bars.
+   * @param condition - Condition Series: true on the bars where it is non-zero and not NaN.
    * @param source - Series whose value is taken.
    * @param occurrence - Which true bar, counting back: 0 is the most recent, 1 the one before, and so on.
    * @returns Series of the remembered values.

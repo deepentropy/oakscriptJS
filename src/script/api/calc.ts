@@ -134,8 +134,8 @@ export interface CalcNamespace {
   change(source: Series | number, bars?: number): Series;
 
   /**
-   * The change in percent since `bars` bars before: `(value - earlier) / earlier * 100`. `NaN` on the first bars;
-   * an earlier value of 0 gives an infinite or `NaN` result.
+   * The change in percent since `bars` bars before: `(value - earlier) / earlier * 100`. `NaN` on the first bars
+   * and where the earlier value is 0.
    * @param source - A Series or a number.
    * @param bars - How many bars back: a whole number, 1 or more. Default: 1.
    * @returns Series of the changes in percent (5 means +5 %).
