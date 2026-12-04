@@ -248,10 +248,12 @@ function roundValue(value: number, precision?: number): number {
 const CONSTANT_SCALE = 10n ** 16n;
 
 /**
- * Returns the value PineScript gives to a constant float expression (not a PineScript function).
+ * Rounds the result of a constant float expression (literals and constants only, e.g. `1 / 255`) the way the
+ * original script language computes constants before a run: values of 0.001 or more get 16 decimals. Wrap the
+ * constant expressions of a ported script with it so its results match bit for bit.
  *
  * @param value - The result of the constant expression, computed in JavaScript (e.g. `1 / 255`)
- * @returns The value of the same expression in a PineScript script
+ * @returns The rounded value
  *
  * @remarks
  * PineScript computes a constant expression (only literals and constants: `1 / 255`, `0.1 * 3`,
@@ -268,7 +270,6 @@ const CONSTANT_SCALE = 10n ** 16n;
  *
  * @example
  * ```js
- * // Pine: var const float i_255 = 1 / 255
  * const i_255 = math.constant(1 / 255) // 0.003921568627451 (JavaScript: 0.00392156862745098)
  * math.constant(1 / 7) // 0.1428571428571428 (JavaScript: 0.14285714285714285)
  * math.constant(1 / 3) // 0.3333333333333333 (unchanged)
@@ -1090,7 +1091,8 @@ export function restoreRandom(saved: Map<number, (min?: float, max?: float) => f
  *
  * @param min - Optional minimum value (inclusive), default 0
  * @param max - Optional maximum value (exclusive), default 1
- * @param seed - Optional seed: a repeatable sequence, as PineScript (Java's `java.util.Random`)
+ * @param seed - Optional seed: the same seed gives the same sequence on every run (the sequence of Java's
+ *   `java.util.Random`)
  * @returns A random number in the specified range, or [0, 1) if no range specified
  *
  * @remarks
@@ -1104,7 +1106,7 @@ export function restoreRandom(saved: Map<number, (min?: float, max?: float) => f
  * ```js
  * math.random() // Returns: value between 0 and 1 (e.g., 0.234...)
  * math.random(0, 10) // Returns: value between 0 and 10 (e.g., 7.45...)
- * math.random(0, 1, 42) // Returns: 0.7275636800328681 on the first call, as PineScript
+ * math.random(0, 1, 42) // Returns: 0.7275636800328681 on the first call
  * ```
  */
 export function random(min?: float, max?: float, seed?: int): float {

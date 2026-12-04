@@ -31,15 +31,15 @@ export function length(str: simple_string): int {
 }
 
 /**
- * Converts a value to its string representation (PineScript `str.tostring`).
+ * Converts a value to its string representation.
  *
  * @param value - The value to convert (number, boolean, string, etc.)
  * @param format - Optional number format: a pattern ("#.##", "#,###.00", "0.00%", "0.00E0", "#.##;(#.##)") or
  *   `format.percent` ("percent"), `format.volume` ("volume"), `format.mintick` ("mintick"),
  *   `format.price` / `format.inherit`
- * @param mintick - Tick size for `format.mintick` (PineScript `syminfo.mintick`, implicit there). Not part of the
- *   PineScript signature: the core function cannot see the chart, so pass it, as for `math.round_to_mintick`
- * @param pricescale - Price scale of the symbol for `format.mintick` (PineScript `syminfo.pricescale`), needed for a
+ * @param mintick - Tick size for `format.mintick` (the symbol's `syminfo.mintick`): in a script the chart's when
+ *   left out; the core function cannot see the chart, so pass it there, as for `math.round_to_mintick`
+ * @param pricescale - Price scale of the symbol for `format.mintick` (its `syminfo.pricescale`), needed for a
  *   symbol priced in fractions (32 for a 1/32 tick). Default: 10^(decimals of `mintick`)
  * @returns String representation of the value
  *
@@ -264,7 +264,7 @@ export function pos(source: simple_string, str: simple_string): int {
 }
 
 /**
- * Replaces the Nth occurrence of a substring (PineScript `str.replace`).
+ * Replaces the Nth occurrence of a substring.
  *
  * @param source - The source string
  * @param target - The substring to replace
@@ -525,7 +525,7 @@ export function trimRight(str: simple_string): string {
 }
 
 /**
- * Returns the first substring of `source` that matches the `regex` (PineScript `str.match`).
+ * Returns the first substring of `source` that matches the `regex`.
  *
  * @param source - Source string
  * @param regex - Regular expression
@@ -552,7 +552,7 @@ export function match(source: simple_string, regex: simple_string): simple_strin
  * @param source - The string to repeat
  * @param count - Number of times to repeat
  * @param separator - String to inject between repeated instances. Optional, defaults to empty string.
- * @returns The repeated string, or null (na) if source is na or count is 0 / negative / na, as in PineScript
+ * @returns The repeated string, or null (na) if source is na or count is 0 / negative / na
  *
  * @example
  * ```js

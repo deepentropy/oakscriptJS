@@ -3395,7 +3395,7 @@ function ohlcRows(o: Series, h: Series, l: Series, cl: Series): OhlcRow[] {
 const staticColor = (col: ScriptCandleColor | undefined): string | undefined => (typeof col === 'string' ? col : undefined);
 
 /**
- * Colours of a plotcandle / plotbar argument left out, as the PineScript compiler declares them and the chart draws
+ * Colours of a plotcandle / plotbar argument left out, as scripts declare them and the chart draws
  * them (reference: body / bar #2962FF, wick #737375, border #000000; the wick and border do not follow the body).
  */
 export const DEFAULT_CANDLE_COLORS = {
@@ -4402,8 +4402,8 @@ function exchangeTimezone(): string {
 }
 
 /**
- * PineScript `timeframe.*`: the chart timeframe variables (from the chart context), and
- * `in_seconds(timeframe?)`, `from_seconds(seconds)`.
+ * The chart timeframe: its period and kind (`timeframe.period`, `timeframe.isintraday`...), from the chart context,
+ * and `in_seconds(timeframe?)`, `from_seconds(seconds)`, `info(timeframe)` to work with timeframe strings.
  */
 export const timeframe: TimeframeNamespace = {
   ...timeframeCore,
@@ -4568,7 +4568,8 @@ function symbolScale(): [number, number] {
 }
 
 /**
- * PineScript `syminfo.*`, from the chart context (inside `request.security`, the requested symbol's). A field the
+ * The chart symbol: ticker, exchange, currency, tick size, session, fundamentals..., from the chart context (inside
+ * `request.security`, the requested symbol's). A field the
  * symbol has none of is na ("" for a text); a field the host did not give throws.
  */
 export const syminfo: SyminfoNamespace = {
@@ -4973,7 +4974,7 @@ function timeCloseFunction(tf?: string, session?: string, timezone?: string): Se
 /** Current time of the run in ms, see `ChartContext.now`. */
 let runNow = NaN;
 
-/** PineScript `timenow`: the current time in ms, the same on every bar of a run (`ChartContext.now`). */
+/** The current time in ms, the same on every bar of a run (`ChartContext.now`). */
 export const timenow = new Series(ctxBars, () => {
   incremental.nonIncremental('timenow');
   return runNow;
@@ -5003,7 +5004,7 @@ export const time_close = callableSeries(
   timeCloseFunction
 );
 
-/** PineScript `time_tradingday`: 00:00 UTC of the trading day of each bar, in ms. */
+/** 00:00 UTC of the trading day of each bar, in ms. */
 export const time_tradingday = new Series(ctxBars, (b) => sessionBars().bars.tradingDayTime(barTime(b)));
 
 function changeOf(tf: string, firstBar = false): Series {
@@ -5072,10 +5073,10 @@ const chartBarCount = (n: number): number => (intrabarRun ? intrabarRun.lastBarI
 const lastRealtime = (i: number, n: number): boolean => i === n - 1 && chartCtx.realtime === true;
 
 /**
- * PineScript `barstate.*` (1 / 0 per bar). All bars but the last are confirmed history bars. The last bar is
+ * The state of each bar (1 / 0 per bar): first, last, confirmed, realtime... All bars but the last are confirmed history bars. The last bar is
  * confirmed only when the host says so (`ChartContext.lastBarConfirmed`, e.g. the closing update of a realtime
  * bar), and is a realtime bar only when it receives live updates (`ChartContext.realtime`); without live updates
- * it is a history bar, as in PineScript.
+ * it is a history bar.
  * `islastconfirmedhistory` is the last bar when it is confirmed and not realtime, else the bar before it.
  */
 export const barstate: BarstateNamespace = {
@@ -5098,7 +5099,8 @@ export const barstate: BarstateNamespace = {
 };
 
 /**
- * PineScript `session.*` (1 / 0 per bar) and the constants `session.regular` / `session.extended`.
+ * Trading session flags of each bar (1 / 0 per bar): first and last bar of the session, market, pre-market and
+ * post-market hours; and the session types `session.regular` / `session.extended`.
  * First and last bars are per session period; market / pre / post market use the regular hours.
  */
 export const session: SessionNamespace = {
@@ -5115,7 +5117,7 @@ export const session: SessionNamespace = {
 
 // ── request.security (issue #101) ─────────────────────────────────────────────
 
-/** PineScript `barmerge.*` constants of `request.security`. */
+/** Options of `request.security`: gaps (`barmerge.gaps_on` / `gaps_off`) and lookahead (`barmerge.lookahead_on` / `lookahead_off`). */
 export const barmerge: BarmergeNamespace = {
   gaps_on: 'gaps_on',
   gaps_off: 'gaps_off',
@@ -5125,7 +5127,7 @@ export const barmerge: BarmergeNamespace = {
 
 const HEIKIN_ASHI = 'heikinashi:';
 
-/** PineScript `ticker.heikinashi(symbol)` / `ticker.standard(symbol)` for the chart symbol. */
+/** Symbol ids for `request.security`: `ticker.heikinashi(symbol)` asks for Heikin Ashi bars, `ticker.standard(symbol)` for the standard ones. */
 export const ticker: TickerNamespace = {
   heikinashi(symbol: string): string {
     return HEIKIN_ASHI + symbol;
@@ -5505,7 +5507,7 @@ function eventSeries(times: number[], values: number[], gaps: string | undefined
   );
 }
 
-/** PineScript `dividends.*`: the fields of `request.dividends` and the next announced dividend of the chart symbol. */
+/** Dividends: the fields of `request.dividends` (`dividends.gross`, `dividends.net`) and the next announced dividend of the chart symbol. */
 export const dividends: DividendsNamespace = {
   net: 'net',
   gross: 'gross',
@@ -5523,10 +5525,10 @@ export const dividends: DividendsNamespace = {
   },
 } as const;
 
-/** PineScript `splits.*`: the fields of `request.splits`. */
+/** Stock splits: the fields of `request.splits` (`splits.numerator`, `splits.denominator`). */
 export const splits: SplitsNamespace = { numerator: 'numerator', denominator: 'denominator' } as const;
 
-/** PineScript `earnings.*`: the fields of `request.earnings` and the next earnings release of the chart symbol. */
+/** Earnings: the fields of `request.earnings` (`earnings.actual`, `earnings.estimate`...) and the next earnings release of the chart symbol. */
 export const earnings: EarningsNamespace = {
   actual: 'actual',
   estimate: 'estimate',
@@ -5877,7 +5879,8 @@ export const text: typeof textCore = { ...textCore };
 export { shape, location, size, xloc, yloc, extend, display, format, font, scale, order, currency, adjustment } from './constants.js';
 
 /**
- * PineScript `chart.point.*`. `chart.point.now(price?)` is the point of the current bar
+ * The chart the script runs on (its colours, visible bars and chart type) and `chart.point.*`, which makes the points
+ * of drawings. `chart.point.now(price?)` is the point of the current bar
  * (index, time, and `price`, default the close), so it runs inside eachBar().
  */
 export const chart: ChartNamespace = {
