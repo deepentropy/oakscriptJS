@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.2] - 04/12/2026
+
+### Fixed
+
+- The options of `plot`, `plotshape`, `plotchar`, `plotcandle` / `plotbar` and `hline` describe `force_overlay`,
+  `editable` and the marker `tooltip` on their own (#219).
+
 ## [0.26.1] - 04/12/2026
 
 ### Fixed
