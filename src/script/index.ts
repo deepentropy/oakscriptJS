@@ -4696,12 +4696,14 @@ export const syminfo: SyminfoNamespace = {
 /** A calendar function: `(time, timezone?)` on a UNIX time or on a Series of times. */
 interface CalendarFunction {
   /**
+   * The calendar field (year, month, day, hour...) of a time.
    * @param time - A time in UNIX milliseconds.
    * @param timezone - Time zone to read the time in: "America/New_York", "UTC+2"... Default: the exchange's.
    * @returns The calendar field of that time.
    */
   (time: number, timezone?: string): number;
   /**
+   * The calendar field (year, month, day, hour...) of each time of a Series, e.g. `year(time)`.
    * @param time - A Series of times in UNIX milliseconds, e.g. `time`.
    * @param timezone - Time zone to read the times in: "America/New_York", "UTC+2"... Default: the exchange's.
    * @returns Series of the calendar field of each time.

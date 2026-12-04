@@ -31,6 +31,8 @@ const OPTIONS: ts.CompilerOptions = {
 type Entry = {
   name: string;
   described: boolean;
+  /** Call signatures without a description (the hover of a call shows the signature's) */
+  bareSignatures: number;
   host: boolean;
   params: string[];
   documented: string[];
@@ -76,6 +78,9 @@ function collect(dir: string): Entry[] {
     entries.push({
       name,
       described: !!description,
+      bareSignatures: type
+        .getCallSignatures()
+        .filter(sig => !text(sig.getDocumentationComment(checker))).length,
       host: description.startsWith('Host-side'),
       params: params.map(p => p.name),
       documented: params.filter(p => text(p.getDocumentationComment(checker))).map(p => p.name),
@@ -164,6 +169,12 @@ afterAll(() => rmSync(DECLARATIONS, { recursive: true, force: true }));
 describe('script API documentation', () => {
   it('describes every function and value', () => {
     expect(entries.filter(e => !e.described).map(e => e.name)).toEqual([]);
+  });
+
+  it('describes every call signature of a global (the hover of a call shows its signature, a member falls back to its own doc)', () => {
+    expect(entries.filter(e => e.bareSignatures && !e.name.includes('.')).map(e => e.name)).toEqual(
+      []
+    );
   });
 
   it('documents every parameter', () => {
