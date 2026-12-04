@@ -115,6 +115,9 @@ describe('calc', () => {
     expect(message(() => executeScript(() => plot(calc.highest(high, 0), 'a'), BARS))).toBe('calc.highest(): the length is a whole number of bars, 1 or more, got 0.');
     expect(message(() => (calc as unknown as Record<string, unknown>).averag)).toMatch(/calc\.averag does not exist\. Did you mean calc\.average\?/);
     expect(message(() => executeScript(() => eachBar(() => calc.average(close, 5)), BARS))).toMatch(/^calc\.average\(\) was called inside eachBar\(\)/);
+    expect(message(() => executeScript(() => plot(calc.all(), 'a'), BARS))).toBe(
+      'calc.all(): give at least one condition, e.g. calc.all(close.gt(open), volume.gt(0)).'
+    );
   });
 
   it('color.fade', () => {

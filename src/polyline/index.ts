@@ -1,11 +1,10 @@
 /**
- * Polyline namespace
- * Functions for creating and manipulating polyline drawing objects.
+ * Polyline namespace: functions that draw shapes through many points (`polyline.*`).
  *
  * @remarks
- * Polylines allow connecting multiple points with line segments, enabling complex chart drawings
- * like trend channels, patterns, and custom shapes. The `curved` flag goes to the renderer
- * (`result.polylines` of the script API), which draws the curve.
+ * A polyline joins a list of chart points with straight or curved segments, open or closed, and can fill the closed
+ * shape: channels, patterns, zig-zags, curves. The `curved` flag goes to the renderer (`result.polylines` of the
+ * script API), which draws the curve.
  *
  * @version 6
  */
@@ -27,46 +26,29 @@ function generateId(): string {
 }
 
 /**
- * Creates a new polyline connecting all points.
- *
- * @param points - Array of chart.point objects to connect
- * @param curved - If true, use curved line segments (default: false)
- * @param closed - If true, connect first point to last point (default: false)
- * @param xloc - X-coordinate mode: 'bar_index', 'bar_time' or 'pane' (the index of a point is its percent of the pane's width); default: 'bar_index'
- * @param line_color - Color of line segments (default: '#2196F3' - blue)
- * @param fill_color - Fill color for closed polylines (default: null)
- * @param line_style - Line style (default: 'solid')
- * @param line_width - Line width in pixels (default: 1)
- * @param force_overlay - Force display on main pane (default: false)
- * @returns New Polyline object
- *
- * @remarks
- * - For meaningful polylines, provide at least 2 points.
- * - Closed polylines can be filled with a color by setting fill_color.
- *
+ * Draws a shape through a list of chart points and returns its handle, to delete it later. The points are copied:
+ * changing the array afterwards does not move the polyline. With `xloc.bar_index` the x of a point is its `index`,
+ * with `xloc.bar_time` its `time`. The arguments after `points` can also be given by name in an object. Polylines
+ * above `max_polylines_count` (default 50) are deleted oldest first.
+ * @param points - The points, in drawing order (`chart.point.from_index(...)`, `chart.point.now()`...).
+ * @param curved - When true, the segments are curves through the points instead of straight lines. Default: false.
+ * @param closed - When true, the last point is joined back to the first one. Default: false.
+ * @param xloc - What the x coordinates of the points are: `xloc.bar_index`, `xloc.bar_time` or `xloc.pane`.
+ *   Default: `xloc.bar_index`.
+ * @param line_color - Colour of the segments. Default: blue (#2196F3).
+ * @param fill_color - Colour that fills the inside of the shape. Default: none.
+ * @param line_style - `line.style_solid`, `line.style_dotted` or `line.style_dashed`. Default: `line.style_solid`.
+ * @param line_width - Width of the segments in pixels; a width under 1 is drawn as 1. Default: 1.
+ * @param force_overlay - When true, the polyline is drawn on the price pane even if the script has its own pane.
+ *   Default: false.
+ * @returns The new polyline.
  * @example
- * ```typescript
- * import { chartPoint, polyline } from 'oakscriptjs';
- *
- * // Create points
- * const points = [
- *   chartPoint.from_index(0, 100),
- *   chartPoint.from_index(10, 120),
- *   chartPoint.from_index(20, 110)
- * ];
- *
- * // Create a basic polyline
- * const myPolyline = polyline.new(points);
- *
- * // Create a closed polygon with fill
- * const polygon = polyline.new(
- *   points,
- *   false,           // curved
- *   true,            // closed
- *   'bar_index',     // xloc
- *   '#FF5722',       // line_color
- *   'rgba(255, 87, 34, 0.3)'  // fill_color
- * );
+ * ```js
+ * eachBar((c) => {
+ *   if (c.i !== c.n - 1) return;
+ *   const points = [0, 1, 2, 3, 4].map((k) => chart.point.from_index(c.i - k * 5, c.get(close, k * 5)));
+ *   polyline.new(points, { curved: true, line_color: color.orange, line_width: 2 });
+ * });
  * ```
  */
 export function new_polyline(
@@ -105,17 +87,14 @@ export function new_polyline(
 }
 
 /**
- * Deletes a polyline.
- *
- * @param id - Polyline object to delete
- *
- * @remarks
- * Removes the polyline from `polyline.all()` (the drawing registry, see drawing/registry).
- *
+ * Removes the polyline from the chart and from `polyline.all`. Deleting it again does nothing.
+ * @param id - The polyline to delete.
  * @example
- * ```typescript
- * const myPolyline = polyline.new(points);
- * polyline.delete(myPolyline);
+ * ```js
+ * eachBar((c) => {
+ *   const p = polyline.new([chart.point.from_index(c.i - 5, c.get(low, 5)), chart.point.now(c.high)]);
+ *   if (c.i < c.n - 1) polyline.delete(p); // keep only the polyline of the last bar
+ * });
  * ```
  */
 export function delete_polyline(id: Polyline): void {
@@ -123,20 +102,13 @@ export function delete_polyline(id: Polyline): void {
 }
 
 /**
- * Gets all active polylines.
- *
- * @returns Array of all active polylines
- *
- * @remarks
- * Returns a copy of the internal polylines array to prevent external modification.
- *
+ * Returns the polylines that are still on the chart, oldest first, as `polyline.all` does. The array is a copy.
+ * @returns The live polylines in creation order.
  * @example
- * ```typescript
- * console.log('Total polylines:', polyline.all.length);
- *
- * for (const p of polyline.all) {
- *   console.log('Polyline ID:', p.id, 'Points:', p.points.length);
- * }
+ * ```js
+ * eachBar((c) => {
+ *   if (c.i === c.n - 1 && polyline.get_all().length > 10) polyline.delete(polyline.get_all()[0]);
+ * });
  * ```
  */
 export function get_all(): readonly Polyline[] {
@@ -144,29 +116,36 @@ export function get_all(): readonly Polyline[] {
 }
 
 /**
- * All live polylines, in creation order (PineScript `polyline.all`). A new array.
+ * Returns the polylines that are still on the chart, oldest first. The array is a copy.
+ * (In a script, `polyline.all` is read as a value, without a call.)
+ * @returns The live polylines in creation order.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   if (c.i === c.n - 1) for (const p of polyline.all) polyline.delete(p);
+ * });
+ * ```
  */
 export function all(): Polyline[] {
   return allDrawings('polyline');
 }
 
 /**
- * Deletes all polylines.
- *
- * @remarks
- * This is useful for resetting state, especially in tests.
- * Not part of the PineScript API.
+ * Deletes every live polyline at once.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   if (c.i === c.n - 1) polyline.clear_all();
+ * });
+ * ```
  */
 export function clear_all(): void {
   for (const p of allDrawings('polyline')) remove('polyline', p);
 }
 
 /**
- * Resets the polyline ID counter.
- *
- * @remarks
- * This is useful for resetting state, especially in tests.
- * Not part of the PineScript API.
+ * Starts the numbering of the polyline ids again from 1 (the `id` of the next polyline is "polyline_1"). Meant for
+ * tests; a script has no use for it.
  */
 export function reset_id_counter(): void {
   polylineIdCounter = 0;

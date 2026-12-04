@@ -21,7 +21,7 @@ import type { int, bool, float, simple_int, simple_string } from '../types/index
  * @returns The number of characters in the string
  *
  * @example
- * ```typescript
+ * ```js
  * str.length("Hello") // Returns: 5
  * str.length("") // Returns: 0
  * ```
@@ -67,7 +67,7 @@ export function length(str: simple_string): int {
  *   "NaNT" for `format.volume`), except `format.mintick`, which gives "Infinity" / "-Infinity"
  *
  * @example
- * ```typescript
+ * ```js
  * str.tostring(123) // "123"
  * str.tostring(1.5, "#.##") // "1.5"
  * str.tostring(0.5, "#.00") // ".50"
@@ -138,7 +138,7 @@ export function tostring(value: any, format?: simple_string, mintick?: float, pr
  *   (no-break space U+00A0, U+3000) give na
  *
  * @example
- * ```typescript
+ * ```js
  * str.tonumber("123") // Returns: 123
  * str.tonumber("45.67") // Returns: 45.67
  * str.tonumber("abc") // Returns: null
@@ -172,7 +172,7 @@ export function tonumber(str: simple_string): float | null {
  * - Indices beyond string length return empty string
  *
  * @example
- * ```typescript
+ * ```js
  * str.substring("hello world", 0, 5) // Returns: "hello"
  * str.substring("hello world", 6) // Returns: "world"
  * str.substring("test", 1, 3) // Returns: "es"
@@ -190,7 +190,7 @@ export function substring(str: simple_string, begin: simple_int, end?: simple_in
  * @returns The uppercase string
  *
  * @example
- * ```typescript
+ * ```js
  * str.upper("hello") // Returns: "HELLO"
  * str.upper("Hello World") // Returns: "HELLO WORLD"
  * str.upper("test123") // Returns: "TEST123"
@@ -207,7 +207,7 @@ export function upper(str: simple_string): string {
  * @returns The lowercase string
  *
  * @example
- * ```typescript
+ * ```js
  * str.lower("HELLO") // Returns: "hello"
  * str.lower("Hello World") // Returns: "hello world"
  * str.lower("TEST123") // Returns: "test123"
@@ -229,7 +229,7 @@ export function lower(str: simple_string): string {
  * - Empty string is contained in any string
  *
  * @example
- * ```typescript
+ * ```js
  * str.contains("hello world", "world") // Returns: true
  * str.contains("hello world", "World") // Returns: false (case-sensitive)
  * str.contains("test", "xyz") // Returns: false
@@ -252,7 +252,7 @@ export function contains(source: simple_string, str: simple_string): bool {
  * - Returns na (NaN) if substring is not found, as in PineScript
  *
  * @example
- * ```typescript
+ * ```js
  * str.pos("hello world", "world") // Returns: 6
  * str.pos("hello world", "o") // Returns: 4 (first occurrence)
  * str.pos("hello", "xyz") // Returns: NaN (na)
@@ -281,7 +281,7 @@ export function pos(source: simple_string, str: simple_string): int {
  * - fewer than N + 1 occurrences (or a negative N) leave the source unchanged
  *
  * @example
- * ```typescript
+ * ```js
  * str.replace("hello world hello", "hello", "hi") // Returns: "hi world hello"
  * str.replace("hello world hello", "hello", "hi", 1) // Returns: "hello world hi"
  * str.replace("test", "xyz", "abc") // Returns: "test"
@@ -318,7 +318,7 @@ export function replace(source: simple_string, target: simple_string, replacemen
  * - This matches PineScript's `str.replace_all()` behavior
  *
  * @example
- * ```typescript
+ * ```js
  * str.replace_all("hello world hello", "hello", "hi") // Returns: "hi world hi"
  * str.replace_all("a-b-c", "-", "_") // Returns: "a_b_c"
  * str.replace_all("test", "x", "y") // Returns: "test" (no match)
@@ -341,7 +341,7 @@ export function replace_all(source: simple_string, target: simple_string, replac
  * - Consecutive separators create empty strings in result
  *
  * @example
- * ```typescript
+ * ```js
  * str.split("a,b,c", ",") // Returns: ["a", "b", "c"]
  * str.split("hello", "") // Returns: ["h", "e", "l", "l", "o"]
  * str.split("a,,b", ",") // Returns: ["a", "", "b"]
@@ -359,7 +359,7 @@ export function split(str: simple_string, separator: simple_string): string[] {
  * @returns The concatenated string
  *
  * @example
- * ```typescript
+ * ```js
  * str.concat("hello", " ", "world") // Returns: "hello world"
  * str.concat("a", "b", "c") // Returns: "abc"
  * str.concat("test") // Returns: "test"
@@ -370,27 +370,29 @@ export function concat(...strings: simple_string[]): string {
 }
 
 /**
- * Formats a string with placeholders (PineScript `str.format`, Java MessageFormat syntax).
+ * Builds a text from a pattern and values: each `{0}`, `{1}`... is replaced by the argument at that position, e.g.
+ * `str.format("Close {0}, change {1,number,percent}", c.close, 0.025)`. Use it for labels and messages.
  *
- * @param formatStr - Pattern with `{0}`, `{1,number,#.##}`, `{0,number,percent}`, `{0,date,yyyy-MM-dd}`...
- * @param args - Values for the placeholders
- * @returns Formatted string
+ * @param pattern - The text with placeholders: `{0}` (a number shows as "#,##0.###"), `{1,number,#.##}` (number
+ *   pattern), `{0,number,percent}`, `{0,number,integer}`, `{0,date,yyyy-MM-dd}` (a time in milliseconds); '...' in
+ *   single quotes is kept as it is, '' is a quote
+ * @param args - The values of the placeholders, in order: numbers, texts, booleans, arrays
+ * @returns The text with the values in place
  *
  * @remarks
- * As in PineScript: numbers in `{n}` use
- * "#,##0.###" (1234.5678 gives "1,234.568"); number patterns round half to even on the exact
- * value (16 decimals at most from 1e-3 up); an array gives "[a, b]"; `'...'` is literal text and `''` a quote;
- * a missing argument leaves `{n}` in the text.
- * Dates are formatted in UTC here; PineScript uses the exchange time zone.
+ * - numbers in `{n}` use "#,##0.###" (1234.5678 gives "1,234.568"); number patterns round half to even on the
+ *   exact value (16 decimals at most from 1e-3 up); an array gives "[a, b]"
+ * - a missing argument leaves `{n}` in the text
+ * - dates are written in the exchange time zone of the symbol in a script, in UTC when called outside a script
  *
  * @example
- * ```typescript
- * str.format('Close: {0,number,#.##}', 101.456) // "Close: 101.46"
- * str.format('{0} and {1}', 'a', 2) // "a and 2"
+ * ```js
+ * str.format("Close: {0,number,#.##}", 101.456) // Returns: "Close: 101.46"
+ * str.format("{0} and {1}", "a", 2) // Returns: "a and 2"
  * ```
  */
-export function format(formatStr: simple_string, ...args: any[]): string {
-  return formatMessage(formatStr, args, 'Etc/UTC');
+export function format(pattern: simple_string, ...args: any[]): string {
+  return formatMessage(pattern, args, 'Etc/UTC');
 }
 
 /**
@@ -405,7 +407,7 @@ export function format(formatStr: simple_string, ...args: any[]): string {
  * - Empty string prefix always returns true
  *
  * @example
- * ```typescript
+ * ```js
  * str.startswith("hello world", "hello") // Returns: true
  * str.startswith("hello world", "Hello") // Returns: false (case-sensitive)
  * str.startswith("test", "testing") // Returns: false
@@ -427,7 +429,7 @@ export function startswith(source: simple_string, str: simple_string): bool {
  * - Empty string suffix always returns true
  *
  * @example
- * ```typescript
+ * ```js
  * str.endswith("hello world", "world") // Returns: true
  * str.endswith("hello world", "World") // Returns: false (case-sensitive)
  * str.endswith("testing", "test") // Returns: false
@@ -449,7 +451,7 @@ export function endswith(source: simple_string, str: simple_string): bool {
  * - Unicode characters may span multiple code units
  *
  * @example
- * ```typescript
+ * ```js
  * str.charAt("hello", 0) // Returns: "h"
  * str.charAt("hello", 4) // Returns: "o"
  * str.charAt("hello", 10) // Returns: ""
@@ -470,7 +472,7 @@ export function charAt(str: simple_string, pos: simple_int): string {
  * - Preserves internal whitespace
  *
  * @example
- * ```typescript
+ * ```js
  * str.trim("  hello  ") // Returns: "hello"
  * str.trim("  hello world  ") // Returns: "hello world"
  * str.trim("\thello\n") // Returns: "hello"
@@ -491,7 +493,7 @@ export function trim(str: simple_string): string {
  * - Preserves trailing and internal whitespace
  *
  * @example
- * ```typescript
+ * ```js
  * str.trimLeft("  hello  ") // Returns: "hello  "
  * str.trimLeft("  hello") // Returns: "hello"
  * str.trimLeft("\thello") // Returns: "hello"
@@ -512,7 +514,7 @@ export function trimLeft(str: simple_string): string {
  * - Preserves leading and internal whitespace
  *
  * @example
- * ```typescript
+ * ```js
  * str.trimRight("  hello  ") // Returns: "  hello"
  * str.trimRight("hello  ") // Returns: "hello"
  * str.trimRight("hello\t") // Returns: "hello"
@@ -534,7 +536,7 @@ export function trimRight(str: simple_string): string {
  * - Uses JavaScript regex syntax
  *
  * @example
- * ```typescript
+ * ```js
  * str.match("abc123def", "[0-9]+") // Returns: "123"
  * str.match("abc", "[0-9]+") // Returns: null (na)
  * ```
@@ -545,42 +547,6 @@ export function match(source: simple_string, regex: simple_string): simple_strin
 }
 
 /**
- * Formats a timestamp as a string according to the specified format.
- *
- * @param time - Unix timestamp in milliseconds
- * @param format - Format string using PineScript format specifiers
- * @returns Formatted date/time string
- *
- * @remarks
- * Supported format specifiers (case-sensitive):
- * - `yyyy` - 4-digit year (e.g., "2024")
- * - `yy` - 2-digit year (e.g., "24")
- * - `MMMM` - Full month name (e.g., "January")
- * - `MMM` - Abbreviated month name (e.g., "Jan")
- * - `MM` - 2-digit month (01-12)
- * - `M` - Month (1-12)
- * - `dd` - 2-digit day (01-31)
- * - `d` - Day (1-31)
- * - `HH` - 2-digit hour (00-23)
- * - `H` - Hour (0-23)
- * - `hh` - 2-digit hour (01-12)
- * - `h` - Hour (1-12)
- * - `mm` - 2-digit minute (00-59)
- * - `m` - Minute (0-59)
- * - `ss` - 2-digit second (00-59)
- * - `s` - Second (0-59)
- * - `a` - AM/PM
- *
- * @example
- * ```typescript
- * const timestamp = 1609459200000; // Jan 1, 2021 00:00:00 UTC
- * str.format_time(timestamp, "dd MMM yyyy") // Returns: "01 Jan 2021"
- * str.format_time(timestamp, "yyyy-MM-dd HH:mm:ss") // Returns: "2021-01-01 00:00:00"
- * str.format_time(timestamp, "MMM d, yyyy") // Returns: "Jan 1, 2021"
- * str.format_time(timestamp, "hh:mm a") // Returns: "12:00 AM"
- * ```
- */
-/**
  * Constructs a new string containing the source string repeated N times with an optional separator.
  *
  * @param source - The string to repeat
@@ -589,7 +555,7 @@ export function match(source: simple_string, regex: simple_string): simple_strin
  * @returns The repeated string, or null (na) if source is na or count is 0 / negative / na, as in PineScript
  *
  * @example
- * ```typescript
+ * ```js
  * str.repeat("ab", 3) // Returns: "ababab"
  * str.repeat("?", 3, ",") // Returns: "?,?,?"
  * str.repeat("hello", 0) // Returns: null (na)
@@ -603,17 +569,26 @@ export function repeat(source: simple_string, count: simple_int, separator: simp
 }
 
 /**
- * Formats a UNIX time (ms) with a date pattern (PineScript `str.format_time`).
+ * Writes a time as a date text, e.g. "2024-03-15 09:30". Use it for labels, tables and log messages.
  *
- * @param time - UNIX time in milliseconds
- * @param format - Java SimpleDateFormat pattern, e.g. "yyyy-MM-dd HH:mm:ss", "dd MMM yyyy", "hh:mm a"
- * @param timezone - UTC/GMT offset ("UTC-5") or IANA name ("America/New_York"). PineScript's default is
- *   the exchange time zone, which is not known here: the default is UTC
- * @returns Formatted date string
+ * @param time - The time in milliseconds since 1 January 1970 UTC, e.g. `time` on a bar or `timenow`
+ * @param format - Date pattern: `yyyy` year, `MM` month number, `MMM` month name, `dd` day, `EEE` weekday,
+ *   `HH` hour (00-23), `hh` hour (01-12) with `a` (AM/PM), `mm` minutes, `ss` seconds, `SSS` milliseconds,
+ *   `Z` / `z` time zone; 'text' in single quotes is kept as it is. Default: "yyyy-MM-dd'T'HH:mm:ssZ"
+ * @param timezone - Time zone of the text: a UTC offset ("UTC-5", "GMT+2") or a zone name ("America/New_York").
+ *   Default in a script: the exchange time zone of the symbol; called outside a script: "Etc/UTC"
+ * @returns The date text
  *
  * @remarks
  * Letters: y, M, d, E, u, D, w,
  * H, k, K, h, a, m, s, S, Z, z; 'text' is literal text.
+ *
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   if (c.i === c.n - 1) label.new(c.i, c.high, str.format_time(c.get(time), "yyyy-MM-dd HH:mm"));
+ * });
+ * ```
  */
 export function format_time(time: simple_int, format: simple_string = "yyyy-MM-dd'T'HH:mm:ssZ", timezone: simple_string = 'Etc/UTC'): string {
   return formatDate(time, format, timezone);

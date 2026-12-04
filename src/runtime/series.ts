@@ -13,12 +13,9 @@ import type { Bar } from '../types/index.js';
 export type SeriesExtractor = (bar: Bar, index: number, data: Bar[]) => number;
 
 /**
- * BarData - Versioned wrapper around Bar[] array for cache invalidation
- * 
- * This class wraps a Bar[] array and tracks a version number that increments
- * whenever the data is mutated. Series objects reference this to detect when
- * their cached values need to be recomputed.
- * 
+ * Host-side: an array of bars with a version number that grows on every change, so the Series made on it know when
+ * their cached values are stale. Scripts do not use it: their Series are made on the chart's bars.
+ *
  * @example
  * ```typescript
  * const barData = new BarData(bars);
@@ -145,35 +142,6 @@ export class BarData {
   }
 }
 
-/**
- * Series - represents a time-series of values with lazy evaluation
- *
- * Series are lazy - they don't compute values until needed.
- * Operations on Series return new Series with composed extractors.
- *
- * Now supports automatic cache invalidation via BarData versioning
- * and memory-efficient closure chain breaking via materialize().
- *
- * @example
- * ```typescript
- * // Basic usage (backward compatible)
- * const close = Series.fromBars(bars, 'close');
- * const open = Series.fromBars(bars, 'open');
- * const range = close.sub(open);  // Creates new Series, doesn't compute yet
- * const values = range.toArray(); // Now computes for all bars
- * 
- * // With automatic cache invalidation
- * const barData = new BarData(bars);
- * const close = Series.fromBars(barData, 'close');
- * const values1 = close.toArray(); // Computes and caches
- * barData.push(newBar); // Version increments
- * const values2 = close.toArray(); // Detects stale cache, recomputes
- * 
- * // Breaking closure chains for memory efficiency
- * const complex = a.add(b).mul(c).div(d).sub(e);
- * const materialized = complex.materialize(); // Breaks closure chain
- * ```
- */
 /** Largest history reference of a script series (PineScript max_bars_back limit). */
 export const MAX_BARS_BACK = 5000;
 
@@ -204,6 +172,22 @@ export function setSeriesRunHooks(hooks: SeriesRunHooks | null): void {
   runHooks = hooks;
 }
 
+/**
+ * A series: one number per bar, oldest bar first, NaN where the value is missing (na). `close`, `open`, `high`,
+ * `low`, `volume`, the `ta.*` results and `input.source()` are Series.
+ *
+ * JavaScript operators do not work on a Series (`close - open` throws): use its methods, which work on all the bars
+ * at once and return a new Series. The other operand can be a Series or a plain number. Comparisons and logic give
+ * a Series of 1 (true) and 0 (false). Inside `eachBar()`, read the number of the current bar with `c.get(series)`.
+ * Values are computed when first read, then kept.
+ *
+ * @example
+ * ```js
+ * const body = close.sub(open);
+ * const up = close.gt(open);
+ * plot(up.iff(body, body.neg()), "Body size");
+ * ```
+ */
 export class Series {
   private extractor: SeriesExtractor;
   private dataSource: BarData;
@@ -211,17 +195,21 @@ export class Series {
   private cachedVersion: number = -1;
 
   /**
-   * Create a new Series
-   *
-   * @param data - Bar data (Bar[] or BarData)
-   * @param extractor - Function to extract/compute value for each bar
-   */
-  /**
-   * True for PineScript's built-in price variables (open, high, low, close, volume, hl2...): their history covers
-   * every bar, so references further than 5000 bars back are allowed (measured: close[bar_index] runs).
+   * True for the built-in price series (`open`, `high`, `low`, `close`, `volume`, `hl2`...): their history covers
+   * every bar, so `offset()` may reach further than 5000 bars back.
    */
   fullHistory = false;
 
+  /**
+   * Makes a Series that computes its value on each bar with a function. Scripts rarely need it: Series come from the
+   * builtins, `ta.*` and the Series methods.
+   * @param data - The bars the series is aligned to (an array of bars, or a {@link BarData}).
+   * @param extractor - Gives the value of bar `index`: `(bar, index, bars) => number`; NaN for na.
+   * @example
+   * ```js
+   * const range = new Series(close.bars, (bar) => bar.high - bar.low);
+   * ```
+   */
   constructor(data: Bar[] | BarData, extractor: SeriesExtractor) {
     // Support both Bar[] and BarData for backward compatibility
     this.dataSource = data instanceof BarData ? data : new BarData(data);
@@ -229,18 +217,12 @@ export class Series {
     runHooks?.created(this);
   }
 
-  /**
-   * Get the underlying bar data
-   * @returns Bar array
-   */
+  /** The bars this series is aligned to (`{ time, open, high, low, close, volume }`, oldest first). */
   get bars(): Bar[] {
     return this.dataSource.bars;
   }
 
-  /**
-   * Get the underlying BarData source
-   * @returns BarData instance
-   */
+  /** The {@link BarData} holding the bars this series is aligned to. */
   get barData(): BarData {
     return this.dataSource;
   }
@@ -250,10 +232,15 @@ export class Series {
   // ============================================
 
   /**
-   * Create Series from bar data by extracting a specific field
-   * @param bars - Bar data (Bar[] or BarData)
-   * @param field - Field to extract ('open', 'high', 'low', 'close', 'volume')
-   * @returns Series with extracted field values
+   * Makes the Series of one field of the bars (the price series). In a script, use the globals `open`, `high`, `low`,
+   * `close`, `volume` instead.
+   * @param bars - The bars (an array of bars, or a {@link BarData}).
+   * @param field - `'open'`, `'high'`, `'low'`, `'close'` or `'volume'`.
+   * @returns A Series of that field; NaN where a bar does not have it.
+   * @example
+   * ```js
+   * const myClose = Series.fromBars(close.bars, "close");
+   * ```
    */
   static fromBars(bars: Bar[] | BarData, field: 'open' | 'high' | 'low' | 'close' | 'volume'): Series {
     const series = new Series(bars, (bar) => bar[field] ?? NaN);
@@ -262,22 +249,32 @@ export class Series {
   }
 
   /**
-   * Create a constant series (same value for all bars)
-   * @param bars - Bar data (Bar[] or BarData)
-   * @param value - Constant value
-   * @returns Series with constant value
+   * Makes a Series with the same value on every bar. The Series methods also take plain numbers, so a script seldom
+   * needs it.
+   * @param bars - The bars to align to (an array of bars, or a {@link BarData}).
+   * @param value - The value of every bar (NaN for na).
+   * @returns A Series of `value`.
+   * @example
+   * ```js
+   * const level = Series.constant(close.bars, 50);
+   * ```
    */
   static constant(bars: Bar[] | BarData, value: number): Series {
     return new Series(bars, () => value);
   }
 
   /**
-   * Create series from array of values
-   * @param bars - Bar data (Bar[] or BarData) for time alignment
-   * @param values - Array of values
-   * @returns Series
+   * Makes a Series from an array with one value per bar, oldest first. In a script, `seriesOf(values)` does the same
+   * on the chart bars.
+   * @param bars - The bars the values belong to (an array of bars, or a {@link BarData}).
+   * @param values - One number per bar, oldest first; a missing value reads as NaN.
+   * @returns A Series of the values.
    * @throws When read on other bars with a different length than `values` (e.g. a series computed on the
-   *   chart bars and read inside a `request.security` expression, which runs on the higher-timeframe bars)
+   *   chart bars and read inside a `request.security` expression, which runs on the other timeframe's bars).
+   * @example
+   * ```js
+   * const doubled = Series.fromArray(close.bars, close.toArray().map((v) => v * 2));
+   * ```
    */
   static fromArray(bars: Bar[] | BarData, values: number[]): Series {
     const origin = bars instanceof BarData ? bars.bars : bars;
@@ -297,9 +294,13 @@ export class Series {
   // ============================================
 
   /**
-   * Add two series or a series and a number
-   * @param other - Series or number to add
-   * @returns New Series representing the sum
+   * Adds a Series or a number to this series, bar by bar (the `+` of two values). NaN on either side gives NaN.
+   * @param other - Series or number to add.
+   * @returns A Series of the sums.
+   * @example
+   * ```js
+   * const mid = high.add(low).div(2);
+   * ```
    */
   add(other: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -310,9 +311,13 @@ export class Series {
   }
 
   /**
-   * Subtract two series or subtract a number from a series
-   * @param other - Series or number to subtract
-   * @returns New Series representing the difference
+   * Subtracts a Series or a number from this series, bar by bar (the `-` of two values). NaN on either side gives NaN.
+   * @param other - Series or number to subtract.
+   * @returns A Series of the differences.
+   * @example
+   * ```js
+   * const body = close.sub(open);
+   * ```
    */
   sub(other: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -323,9 +328,13 @@ export class Series {
   }
 
   /**
-   * Multiply two series or a series by a number
-   * @param other - Series or number to multiply
-   * @returns New Series representing the product
+   * Multiplies this series by a Series or a number, bar by bar (the `*` of two values). NaN on either side gives NaN.
+   * @param other - Series or number to multiply by.
+   * @returns A Series of the products.
+   * @example
+   * ```js
+   * const upper = ta.sma(close, 20).mul(1.02);
+   * ```
    */
   mul(other: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -336,9 +345,14 @@ export class Series {
   }
 
   /**
-   * Raise the series to a power (PineScript math.pow on a series)
-   * @param exponent - Series or number exponent
-   * @returns New Series representing base ** exponent
+   * Raises this series to a power, bar by bar (`math.pow` on a series). NaN on either side gives NaN; a negative base
+   * with a fractional exponent gives NaN.
+   * @param exponent - Series or number exponent.
+   * @returns A Series of `this ** exponent`.
+   * @example
+   * ```js
+   * const squared = close.sub(ta.sma(close, 20)).pow(2);
+   * ```
    */
   pow(exponent: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -349,9 +363,15 @@ export class Series {
   }
 
   /**
-   * Divide two series or a series by a number
-   * @param other - Series or number to divide by
-   * @returns New Series representing the quotient
+   * Divides this series by a Series or a number, bar by bar (the `/` of two values). A division by 0 gives
+   * +/-Infinity (which `na()` treats as na), 0 / 0 and NaN on either side give NaN.
+   * @param other - Series or number to divide by.
+   * @returns A Series of the quotients.
+   * @example
+   * ```js
+   * const range = high.sub(low);
+   * const ratio = range.gt(0).iff(close.sub(open).div(range), 0);
+   * ```
    */
   div(other: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -362,9 +382,14 @@ export class Series {
   }
 
   /**
-   * Modulo operation
-   * @param other - Series or number for modulo
-   * @returns New Series representing the remainder
+   * Remainder of the division of this series by a Series or a number, bar by bar (the `%` of two values). The
+   * remainder has the sign of this series; a divisor of 0 and NaN on either side give NaN.
+   * @param other - Series or number to divide by.
+   * @returns A Series of the remainders.
+   * @example
+   * ```js
+   * const everyFifth = bar_index.mod(5).eq(0);
+   * ```
    */
   mod(other: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -375,8 +400,12 @@ export class Series {
   }
 
   /**
-   * Negation
-   * @returns New Series with negated values
+   * Changes the sign of every value (the unary `-`). NaN stays NaN.
+   * @returns A Series of the opposite values.
+   * @example
+   * ```js
+   * const drop = close.sub(close.offset(1)).neg();
+   * ```
    */
   neg(): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -389,9 +418,14 @@ export class Series {
   // ============================================
 
   /**
-   * Greater than comparison
-   * @param other - Series or number to compare
-   * @returns New Series with 1 where true, 0 where false
+   * Tests whether this series is above a Series or a number, bar by bar (`a > b`).
+   * Values closer than 1e-10 count as equal, and a NaN on either side gives 0 (false), never NaN.
+   * @param other - Series or number to compare with.
+   * @returns A Series of 1 where it is true, 0 where it is false.
+   * @example
+   * ```js
+   * const up = close.gt(open);
+   * ```
    */
   gt(other: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -402,9 +436,14 @@ export class Series {
   }
 
   /**
-   * Greater than or equal comparison
-   * @param other - Series or number to compare
-   * @returns New Series with 1 where true, 0 where false
+   * Tests whether this series is above or equal to a Series or a number, bar by bar (`a >= b`).
+   * Values closer than 1e-10 count as equal, and a NaN on either side gives 0 (false), never NaN.
+   * @param other - Series or number to compare with.
+   * @returns A Series of 1 where it is true, 0 where it is false.
+   * @example
+   * ```js
+   * const atOrAbove = close.gte(ta.sma(close, 50));
+   * ```
    */
   gte(other: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -415,9 +454,14 @@ export class Series {
   }
 
   /**
-   * Less than comparison
-   * @param other - Series or number to compare
-   * @returns New Series with 1 where true, 0 where false
+   * Tests whether this series is below a Series or a number, bar by bar (`a < b`).
+   * Values closer than 1e-10 count as equal, and a NaN on either side gives 0 (false), never NaN.
+   * @param other - Series or number to compare with.
+   * @returns A Series of 1 where it is true, 0 where it is false.
+   * @example
+   * ```js
+   * const oversold = ta.rsi(close, 14).lt(30);
+   * ```
    */
   lt(other: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -428,9 +472,14 @@ export class Series {
   }
 
   /**
-   * Less than or equal comparison
-   * @param other - Series or number to compare
-   * @returns New Series with 1 where true, 0 where false
+   * Tests whether this series is below or equal to a Series or a number, bar by bar (`a <= b`).
+   * Values closer than 1e-10 count as equal, and a NaN on either side gives 0 (false), never NaN.
+   * @param other - Series or number to compare with.
+   * @returns A Series of 1 where it is true, 0 where it is false.
+   * @example
+   * ```js
+   * const atOrBelow = low.lte(ta.lowest(low, 20).offset(1));
+   * ```
    */
   lte(other: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -441,9 +490,14 @@ export class Series {
   }
 
   /**
-   * Equality comparison
-   * @param other - Series or number to compare
-   * @returns New Series with 1 where true, 0 where false
+   * Tests whether this series equals a Series or a number, bar by bar (`a == b`).
+   * Values closer than 1e-10 count as equal, and a NaN on either side gives 0 (false), never NaN.
+   * @param other - Series or number to compare with.
+   * @returns A Series of 1 where it is true, 0 where it is false.
+   * @example
+   * ```js
+   * const doji = close.eq(open);
+   * ```
    */
   eq(other: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -454,9 +508,14 @@ export class Series {
   }
 
   /**
-   * Not equal comparison
-   * @param other - Series or number to compare
-   * @returns New Series with 1 where true, 0 where false
+   * Tests whether this series differs from a Series or a number, bar by bar (`a != b`).
+   * Values closer than 1e-10 count as equal, and a NaN on either side gives 0 (false), never NaN.
+   * @param other - Series or number to compare with.
+   * @returns A Series of 1 where it is true, 0 where it is false.
+   * @example
+   * ```js
+   * const moved = close.neq(close.offset(1));
+   * ```
    */
   neq(other: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -471,9 +530,13 @@ export class Series {
   // ============================================
 
   /**
-   * Logical AND
-   * @param other - Series or number (truthy/falsy)
-   * @returns New Series with 1 where both true, 0 otherwise
+   * Logical "and" of two conditions, bar by bar. A value is true when it is not 0 and not NaN.
+   * @param other - The other condition: a Series or a number.
+   * @returns A Series of 1 where both are true, 0 elsewhere.
+   * @example
+   * ```js
+   * const strongUp = close.gt(open).and(volume.gt(ta.sma(volume, 20)));
+   * ```
    */
   and(other: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -484,9 +547,13 @@ export class Series {
   }
 
   /**
-   * Logical OR
-   * @param other - Series or number (truthy/falsy)
-   * @returns New Series with 1 where either true, 0 otherwise
+   * Logical "or" of two conditions, bar by bar. A value is true when it is not 0 and not NaN.
+   * @param other - The other condition: a Series or a number.
+   * @returns A Series of 1 where at least one is true, 0 elsewhere.
+   * @example
+   * ```js
+   * const extreme = ta.rsi(close, 14).gt(70).or(ta.rsi(close, 14).lt(30));
+   * ```
    */
   or(other: Series | number): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -497,8 +564,12 @@ export class Series {
   }
 
   /**
-   * Logical NOT
-   * @returns New Series with inverted boolean values
+   * Logical "not" of a condition, bar by bar: true (not 0, not NaN) becomes 0, and 0 or NaN becomes 1.
+   * @returns A Series of 1 where this series is false, 0 where it is true.
+   * @example
+   * ```js
+   * const notUp = close.gt(open).not();
+   * ```
    */
   not(): Series {
     return new Series(this.dataSource, (bar, i, data) => {
@@ -512,21 +583,16 @@ export class Series {
   // ============================================
 
   /**
-   * Bar-by-bar conditional selection (ternary operator for Series)
-   * Uses this Series as the condition (truthy = nonzero, falsy = zero/NaN)
-   *
-   * @param trueValue - Value or Series to use when condition is truthy
-   * @param falseValue - Value or Series to use when condition is falsy
-   * @returns New Series with bar-by-bar selected values
-   *
+   * Picks one of two values on each bar, with this series as the condition (the `cond ? x : y` of a series). The
+   * condition is true when it is not 0 and not NaN; 0 and NaN pick `falseValue`.
+   * @param trueValue - Series or number used where the condition is true.
+   * @param falseValue - Series or number used where the condition is false.
+   * @returns A Series of the picked values.
    * @example
-   * ```typescript
-   * // PineScript: result = condition ? trueVal : falseVal
-   * const result = condition.iff(trueVal, falseVal);
-   *
-   * // Example: RSI formula uses ternary for edge cases
-   * // rsi = down == 0 ? 100 : up == 0 ? 0 : formula
-   * const rsi = down.eq(0).iff(100, up.eq(0).iff(0, formula));
+   * ```js
+   * const range = high.sub(low);
+   * const ratio = range.gt(0).iff(close.sub(open).div(range), 0);
+   * plot(ratio, "Body / range");
    * ```
    */
   iff(trueValue: Series | number, falseValue: Series | number): Series {
@@ -548,10 +614,17 @@ export class Series {
   // ============================================
 
   /**
-   * Access previous bars (like close[1] in PineScript)
-   * @param offset - Number of bars back (0 or more)
-   * @returns New Series with offset values
-   * @throws RangeError when `offset` is negative
+   * Shifts the series back in time: on each bar, the value `offset` bars earlier (`close.offset(1)` is the previous
+   * close). The first `offset` bars, which have no earlier bar, get NaN.
+   * @param offset - Number of bars back: 0 (the series itself) or more, a whole number. A series computed by the
+   *   script can look back at most 5000 bars; the price series (`close`, `high`...) any number.
+   * @returns A Series of the earlier values.
+   * @throws RangeError when `offset` is negative (it would read a future bar); an error past 5000 bars.
+   * @example
+   * ```js
+   * const change = close.sub(close.offset(1));
+   * const higherHigh = high.gt(high.offset(1));
+   * ```
    */
   offset(offset: number): Series {
     if (offset < 0) throw new RangeError(`Series.offset(${offset}): the offset cannot be negative (it would read a future bar).`);
@@ -571,14 +644,14 @@ export class Series {
   // ============================================
 
   /**
-   * Compute all values for the series
-   * 
-   * Now includes automatic cache invalidation:
-   * - Checks if dataSource version has changed since cache was computed
-   * - Recomputes if version mismatch detected
-   * - Stores version when cache is created
-   * 
-   * @returns Array of computed values
+   * Gives the values of all the bars as a plain array, oldest bar first (NaN for na). The values are computed on the
+   * first read and kept until the bars change; the array is shared, so copy it before changing it.
+   * @returns One number per bar, oldest first.
+   * @example
+   * ```js
+   * const values = ta.sma(close, 20).toArray();
+   * const shifted = seriesOf(values.map((v) => v * 1.01));
+   * ```
    */
   toArray(): number[] {
     // Check if cache is valid by comparing versions
@@ -606,24 +679,13 @@ export class Series {
   }
 
   /**
-   * Materialize this Series by eagerly computing values and breaking closure chain
-   * 
-   * This method addresses the closure chain memory leak issue:
-   * - Computes all values immediately
-   * - Creates a new Series that stores values directly
-   * - Breaks references to parent Series objects
-   * - Useful for complex expressions to free intermediate Series memory
-   * 
+   * Computes the values now and returns a Series that stores them, without links to the series it was built from.
+   * Use it on a long chain of methods to compute it once and free the steps in between.
+   * @returns A Series of the same values, stored.
    * @example
-   * ```typescript
-   * // Without materialize: keeps a, b, c, d in memory via closures
-   * const result = a.add(b).mul(c).div(d).sub(e);
-   * 
-   * // With materialize: breaks chain, frees a, b, c memory
-   * const result = a.add(b).mul(c).materialize().div(d).sub(e);
+   * ```js
+   * const spread = high.sub(low).div(close).mul(100).materialize();
    * ```
-   * 
-   * @returns New Series with computed values and no closure dependencies
    */
   materialize(): Series {
     const values = this.toArray();
@@ -656,9 +718,15 @@ export class Series {
   }
 
   /**
-   * Get value at specific index
-   * @param index - Bar index
-   * @returns Value at that index
+   * Reads the value of one bar by its position: 0 is the oldest bar, `bar_index` counts the same way. This is not
+   * the "bars back" of `offset()`: inside a bar loop, read the current bar with `c.get(series)` and earlier bars with
+   * `c.get(series, k)`.
+   * @param index - Bar position, 0 for the oldest bar.
+   * @returns The value of that bar; NaN when there is no such bar.
+   * @example
+   * ```js
+   * const firstClose = close.get(0);
+   * ```
    */
   get(index: number): number {
     const values = this.toArray();
@@ -666,8 +734,12 @@ export class Series {
   }
 
   /**
-   * Get the last value (most recent bar)
-   * @returns Most recent value
+   * Reads the value of the newest bar.
+   * @returns The value of the last bar; NaN when there are no bars.
+   * @example
+   * ```js
+   * const lastRsi = ta.rsi(close, 14).last();
+   * ```
    */
   last(): number {
     const values = this.toArray();
@@ -675,17 +747,17 @@ export class Series {
   }
 
   /**
-   * Get number of values
-   * @returns Length of series
+   * Gives the number of bars of the series (a method, not a property).
+   * @returns The number of bars.
+   * @example
+   * ```js
+   * const bars = close.length();
+   * ```
    */
   length(): number {
     return this.dataSource.length;
   }
 
-  /**
-   * Convert series to time-value pairs for charting
-   * @returns Array of { time, value } objects
-   */
   /**
    * A Series holds the values of all the bars, so JavaScript operators cannot use it: without this guard
    * `close - open` is NaN, `close > open` false and `` `${rsi}` `` "[object Object]", with no error. The
@@ -705,6 +777,14 @@ export class Series {
     );
   }
 
+  /**
+   * Gives the values as `{ time, value }` points for a chart line, oldest first, leaving out the NaN bars.
+   * @returns The points; `time` is the bar time, in the unit of the bars.
+   * @example
+   * ```js
+   * const points = ta.sma(close, 20).toTimeValuePairs();
+   * ```
+   */
   toTimeValuePairs(): Array<{ time: any; value: number }> {
     const values = this.toArray();
     const bars = this.dataSource.bars;

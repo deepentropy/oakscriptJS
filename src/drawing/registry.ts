@@ -273,8 +273,17 @@ let pending: Record<CountedKind, number> = { line: 0, label: 0, box: 0, polyline
 const PENDING_RESET: Record<CountedKind, number> = { line: 5, label: 5, box: 5, polyline: 3 };
 
 /**
- * Marks an object as held by a `var` variable (PineScript `var line l = ...` or `l := line.new(...)` on a `var`
- * variable): the maximum count never deletes it, and it still counts. Returns the object.
+ * Marks a drawing as held, so the `max_*_count` limit of the script never deletes it (it still counts towards the
+ * limit). Each call adds one hold; {@link releaseDrawing} removes one. Most scripts use `varDrawing()` instead, which
+ * holds and releases for them.
+ * @param obj - The drawing to hold (a line, label, box, polyline, linefill or table).
+ * @returns The same object, so the call can wrap a `*.new()` call.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   if (c.i === 0) holdDrawing(label.new(c.i, c.high, "First bar"));
+ * });
+ * ```
  */
 export function holdDrawing<T extends object>(obj: T): T {
   const record = Held.get(obj) ?? Held.create(obj);
@@ -283,7 +292,18 @@ export function holdDrawing<T extends object>(obj: T): T {
   return obj;
 }
 
-/** The `var` variable no longer refers to the object (it got another object or `na`). */
+/**
+ * Removes one hold made by {@link holdDrawing}: once no hold is left, the `max_*_count` limit can delete the drawing
+ * again. Does nothing for na or an object that is not held.
+ * @param obj - The held drawing, or `null` / `undefined` (nothing to release).
+ * @example
+ * ```js
+ * let kept;
+ * eachBar((c) => {
+ *   if (c.i % 50 === 0) { releaseDrawing(kept); kept = holdDrawing(label.new(c.i, c.high, "Mark")); }
+ * });
+ * ```
+ */
 export function releaseDrawing(obj: object | null | undefined): void {
   if (!obj) return;
   const record = Held.get(obj);
@@ -321,9 +341,9 @@ function fillProtected(obj: object): boolean {
   return bar !== undefined && currentBar !== null && currentBar - bar < LINEFILL_RELEASE_BARS;
 }
 
-/** A `var` variable of a drawing type: see {@link varDrawing}. */
+/** A variable that holds one drawing from bar to bar, made by `varDrawing()`. */
 export interface DrawingVariable<T extends object> {
-  /** The object of the variable; setting it holds the new object and releases the one before */
+  /** The held drawing (`undefined`: none); setting it holds the new object and releases the one before. */
   value: T | undefined;
 }
 

@@ -6,7 +6,7 @@
  * (splitNum, splitNumGaps with gaps on) / `splits.denominator` (splitDen).
  */
 import {
-  MissingSymbolDataError, barmerge, dividends, earnings, executeScript, na, request, splits, syminfo,
+  MissingSymbolDataError, barmerge, dividends, earnings, executeScript, na, request, splits, syminfo, timeframe,
   type ChartContext, type SymbolEvents,
 } from '../../src/script';
 import { utcPeriod } from '../../src/security/events';
@@ -187,6 +187,23 @@ describe('syminfo fields (#211)', () => {
       symbolInfo: () => ({ ...NY, sector: 'Consumer Non-Durables', description: 'Coca-Cola Company (The)' }),
     });
     expect(seen).toEqual(['NYSE:KO', 'KO', 'NASDAQ:AAPL', 'Consumer Non-Durables', 'Coca-Cola Company (The)']);
+  });
+
+  it('inside request.security: timeframe.period is the requested timeframe, main_period stays the chart one', () => {
+    const bars = barsOf('aapl1D');
+    const seen: string[][] = [];
+    executeScript(() => {
+      request.security('NASDAQ:AAPL', '1W', () => {
+        seen.push([timeframe.period, timeframe.main_period]);
+        return 0;
+      });
+      request.security('NYSE:KO', '1W', () => {
+        seen.push([timeframe.period, timeframe.main_period]);
+        return 0;
+      });
+      seen.push([timeframe.period, timeframe.main_period]);
+    }, bars, {}, { tickerid: 'NASDAQ:AAPL', timeframe: '1D', ...NY, bars: () => bars, symbolInfo: () => ({ ...NY }) });
+    expect(seen).toEqual([['1W', '1D'], ['1W', '1D'], ['1D', '1D']]);
   });
 
   it('a field read inside request.security before the bars are given: the run waits for the data', () => {

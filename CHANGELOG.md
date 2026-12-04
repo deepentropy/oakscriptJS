@@ -35,8 +35,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `oakscript preview <file.js | file.json>`: a live chart in the browser, drawn again on each save, with the settings
   beside it.
 
+- Documentation for the whole script API, for the hover, completion and parameter hints of a code editor (#215): every
+  global, namespace member and option has a description, every parameter a line, and every function a short example.
+  The namespaces built as objects (`ta`, `strategy`, `request`, `syminfo`, `timeframe`, `color`, `calc`, `table`...)
+  have documented types (`src/script/api/`). A test checks the published declarations and type-checks each
+  example as a script.
+
+### Changed
+
+- `ta.zigzag(deviation?, depth?, backstep?)` reads the chart's bars, like `ta.atr`; it took an array of bars, which a
+  script does not have.
+- `ta.ta` (the library's array-based functions, spread into the script namespace by mistake) is no longer a script
+  member.
+
 ### Fixed
 
+- `timeframe.main_period` inside a `request.security` expression is the chart's timeframe; it was the requested one.
+- `varDrawing()` without an initial object is typed for any drawing, so `line.delete(v.value)` checks.
+- `calc.all()` and `calc.any()` without a condition throw a plain error instead of a TypeError.
 - `plot()` of a number (`plot(50)`) draws a flat line; it threw "series.toArray is not a function".
 - README: the script API example imports `shape` and `location`; the error table no longer says `shape`, `location`
   and `bar_index` are not defined.

@@ -23,8 +23,8 @@ function holds(condition: InputCondition, inputs: Record<string, unknown>, confi
 }
 
 /**
- * Whether an input is active (PineScript `active`): an inactive input is shown greyed out in the settings and
- * cannot be edited. It still gives its value to the script.
+ * Host-side: whether an input is active (its `active` option): an inactive input is shown greyed out in the settings
+ * and cannot be edited. It still gives its value to the script.
  *
  * @param config - The input
  * @param inputs - Current input values by id

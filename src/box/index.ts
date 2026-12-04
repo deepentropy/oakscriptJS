@@ -1,13 +1,11 @@
 /**
- * Box namespace
- * Functions for creating and manipulating box drawing objects.
+ * Box namespace: functions that create, read, change and delete box drawings (`box.*`).
  *
  * @remarks
- * Box objects represent rectangular areas on the chart. The getter functions
- * (get_top, get_bottom, get_left, get_right) enable computational use cases like:
- * - Gap detection and tracking (detecting when price fills gaps)
- * - Range breakout analysis (detecting when price breaks out of consolidation)
- * - Rectangle pattern recognition
+ * A box is a rectangle between two x coordinates (left, right) and two prices (top, bottom), with an optional text
+ * inside. Its x coordinates are bar indexes (`xloc.bar_index`, the default), UNIX times in ms (`xloc.bar_time`) or
+ * percents of the pane's width (`xloc.pane`). The getters (`box.get_top()`...) let a script test whether the price
+ * entered or left a zone: gaps, ranges, supply and demand areas.
  *
  * @version 6
  */
@@ -19,20 +17,39 @@ type BoxXloc = 'bar_index' | 'bar_time' | 'pane';
 type BoxExtend = 'none' | 'left' | 'right' | 'both';
 
 /**
- * Creates a new box (PineScript `box.new`), with two chart points or with coordinates, in PineScript's
- * parameter order:
- *
- * - `box.new(top_left, bottom_right, border_color?, border_width?, border_style?, extend?, xloc?, bgcolor?,
- *   text?, text_size?, text_color?, text_halign?, text_valign?, text_wrap?, text_font_family?,
- *   force_overlay?, text_formatting?)`
- * - `box.new(left, top, right, bottom, border_color?, border_width?, border_style?, extend?, xloc?, ...)`
- *
- * With chart points, x is `point.index` for `bar_index` boxes and `point.time` for `bar_time` boxes.
- *
+ * Draws a box between two chart points and returns its handle, to change or delete it later.
+ * With `xloc.bar_index` the x of a point is its `index`, with `xloc.bar_time` its `time`. The arguments after the
+ * points can also be given by name in an object. Boxes above `max_boxes_count` (default 50) are deleted oldest first.
+ * @param top_left - Top-left corner (`chart.point.from_index(...)`, `chart.point.now()`...).
+ * @param bottom_right - Bottom-right corner.
+ * @param border_color - Colour of the border. Default: blue (#2962FF).
+ * @param border_width - Width of the border in pixels; 0 draws no border. Default: 1.
+ * @param border_style - `line.style_solid`, `line.style_dotted` or `line.style_dashed`. Default: `line.style_solid`.
+ * @param extend - Extends the box sideways to the edge of the pane: `extend.none`, `extend.left`, `extend.right` or
+ *   `extend.both`. Default: `extend.none`.
+ * @param xloc - What the x coordinates are: `xloc.bar_index`, `xloc.bar_time` or `xloc.pane`. Default: `xloc.bar_index`.
+ * @param bgcolor - Fill colour of the box. Default: blue (#2962FF).
+ * @param text - Text written inside the box; `\n` starts a new line. Default: none.
+ * @param text_size - `size.tiny`, `size.small`, `size.normal`, `size.large`, `size.huge`, `size.auto`, or a size in
+ *   points. Default: `size.auto`.
+ * @param text_color - Text colour. Default: white.
+ * @param text_halign - Horizontal place of the text: `text.align_left`, `text.align_center` or `text.align_right`.
+ *   Default: `text.align_center`.
+ * @param text_valign - Vertical place of the text: `text.align_top`, `text.align_center` or `text.align_bottom`.
+ *   Default: `text.align_center`.
+ * @param text_wrap - `text.wrap_auto` wraps the text to the width of the box, `text.wrap_none` keeps each line whole.
+ *   Default: `text.wrap_none`.
+ * @param text_font_family - `font.family_default` or `font.family_monospace`. Default: `font.family_default`.
+ * @param force_overlay - When true, the box is drawn on the price pane even if the script has its own pane.
+ *   Default: false.
+ * @param text_formatting - `text.format_bold`, `text.format_italic`, their sum, or `text.format_none`.
+ *   Default: `text.format_none`.
+ * @returns The new box.
  * @example
- * ```typescript
- * // Gap box from bar 10 to 20, between 100 and 105, extended to the right
- * const gap = box.new(10, 105, 20, 100, '#2196F3', 1, 'solid', 'right');
+ * ```js
+ * eachBar((c) => {
+ *   if (c.i === c.n - 1) box.new(chart.point.from_index(c.i - 20, c.get(high, 20)), chart.point.now(c.low));
+ * });
  * ```
  */
 export function new_box(
@@ -54,6 +71,46 @@ export function new_box(
   force_overlay?: boolean,
   text_formatting?: number
 ): Box;
+/**
+ * Draws a box from its left, top, right and bottom and returns its handle, to change or delete it later.
+ * Inside `eachBar` a Series argument is read on the current bar; the arguments after the coordinates can also be
+ * given by name in an object. A bar index x is rounded down; it may be up to 500 bars after the last bar. Boxes
+ * above `max_boxes_count` (default 50) are deleted oldest first.
+ * @param left - x of the left side: a bar index, a UNIX time in ms (`xloc.bar_time`) or a percent of the pane's
+ *   width (`xloc.pane`).
+ * @param top - Price of the top side.
+ * @param right - x of the right side, in the same unit as `left`.
+ * @param bottom - Price of the bottom side.
+ * @param border_color - Colour of the border. Default: blue (#2962FF).
+ * @param border_width - Width of the border in pixels; 0 draws no border. Default: 1.
+ * @param border_style - `line.style_solid`, `line.style_dotted` or `line.style_dashed`. Default: `line.style_solid`.
+ * @param extend - Extends the box sideways to the edge of the pane: `extend.none`, `extend.left`, `extend.right` or
+ *   `extend.both`. Default: `extend.none`.
+ * @param xloc - What the x coordinates are: `xloc.bar_index`, `xloc.bar_time` or `xloc.pane`. Default: `xloc.bar_index`.
+ * @param bgcolor - Fill colour of the box. Default: blue (#2962FF).
+ * @param text - Text written inside the box; `\n` starts a new line. Default: none.
+ * @param text_size - `size.tiny`, `size.small`, `size.normal`, `size.large`, `size.huge`, `size.auto`, or a size in
+ *   points. Default: `size.auto`.
+ * @param text_color - Text colour. Default: white.
+ * @param text_halign - Horizontal place of the text: `text.align_left`, `text.align_center` or `text.align_right`.
+ *   Default: `text.align_center`.
+ * @param text_valign - Vertical place of the text: `text.align_top`, `text.align_center` or `text.align_bottom`.
+ *   Default: `text.align_center`.
+ * @param text_wrap - `text.wrap_auto` wraps the text to the width of the box, `text.wrap_none` keeps each line whole.
+ *   Default: `text.wrap_none`.
+ * @param text_font_family - `font.family_default` or `font.family_monospace`. Default: `font.family_default`.
+ * @param force_overlay - When true, the box is drawn on the price pane even if the script has its own pane.
+ *   Default: false.
+ * @param text_formatting - `text.format_bold`, `text.format_italic`, their sum, or `text.format_none`.
+ *   Default: `text.format_none`.
+ * @returns The new box.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   if (c.i === c.n - 1) box.new(c.i - 20, c.get(high, 20), c.i, c.low, { bgcolor: color.new(color.blue, 85), text: "Range" });
+ * });
+ * ```
+ */
 export function new_box(
   left: number,
   top: number,
@@ -117,23 +174,15 @@ export function new_box(...args: unknown[]): Box {
 }
 
 /**
- * Returns the left border x coordinate.
- *
- * @param id - Box object
- * @returns Left border coordinate (bar index or timestamp)
- *
- * @remarks
- * **COMPUTATIONAL USE**: Calculate gap duration, validate range timeframes
- *
+ * Returns the x coordinate of the box's left side, for example to count how many bars a zone has been open.
+ * @param id - The box.
+ * @returns A bar index, a UNIX time in ms or a pane percent, by the box's xloc; NaN for a deleted box.
  * @example
- * ```typescript
- * const gap = box.new(10, 105, 20, 100);
- * const currentBar = 30;
- * const duration = currentBar - box.get_left(gap); // Returns 20
- *
- * if (duration > 50) {
- *   console.log('Gap has been open for 50+ bars');
- * }
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.get(high, 10), c.i, c.low);
+ *   const age = c.i - box.get_left(b); // 10
+ * });
  * ```
  */
 export function get_left(id: Box): number {
@@ -141,18 +190,15 @@ export function get_left(id: Box): number {
 }
 
 /**
- * Returns the right border x coordinate.
- *
- * @param id - Box object
- * @returns Right border coordinate (bar index or timestamp)
- *
- * @remarks
- * **COMPUTATIONAL USE**: Calculate gap duration, update trailing edges
- *
+ * Returns the x coordinate of the box's right side.
+ * @param id - The box.
+ * @returns A bar index, a UNIX time in ms or a pane percent, by the box's xloc; NaN for a deleted box.
  * @example
- * ```typescript
- * const range = box.new(100, 155, 150, 145);
- * const width = box.get_right(range) - box.get_left(range); // Returns 50 bars
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.get(high, 10), c.i, c.low);
+ *   const bars = box.get_right(b) - box.get_left(b); // 10
+ * });
  * ```
  */
 export function get_right(id: Box): number {
@@ -160,23 +206,15 @@ export function get_right(id: Box): number {
 }
 
 /**
- * Returns the top border price level.
- *
- * @param id - Box object
- * @returns Top border price
- *
- * @remarks
- * **COMPUTATIONAL USE**: Detect breakouts above resistance, check gap fills
- *
+ * Returns the price of the box's top side, for example to test a breakout above a range.
+ * @param id - The box.
+ * @returns The top price; NaN for a deleted box.
  * @example
- * ```typescript
- * const gap = box.new(10, 105, 20, 100);  // Bearish gap
- *
- * // Check if price has filled gap from below
- * const high = 106;
- * if (high > box.get_top(gap)) {
- *   console.log('Gap completely filled!');
- * }
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.get(high, 1), c.i - 1, c.get(low, 1));
+ *   if (c.close > box.get_top(b)) label.new(c.i, c.high, "Breakout");
+ * });
  * ```
  */
 export function get_top(id: Box): number {
@@ -184,23 +222,15 @@ export function get_top(id: Box): number {
 }
 
 /**
- * Returns the bottom border price level.
- *
- * @param id - Box object
- * @returns Bottom border price
- *
- * @remarks
- * **COMPUTATIONAL USE**: Detect breakouts below support, check gap fills
- *
+ * Returns the price of the box's bottom side, for example to test a breakdown below a range.
+ * @param id - The box.
+ * @returns The bottom price; NaN for a deleted box.
  * @example
- * ```typescript
- * const gap = box.new(10, 105, 20, 100);  // Bearish gap
- *
- * // Check if price has touched gap from above
- * const low = 104;
- * if (low < box.get_top(gap) && low > box.get_bottom(gap)) {
- *   console.log('Price entered the gap!');
- * }
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.get(high, 1), c.i - 1, c.get(low, 1));
+ *   if (c.close < box.get_bottom(b)) label.new(c.i, c.low, "Breakdown", { style: label.style_label_up });
+ * });
  * ```
  */
 export function get_bottom(id: Box): number {
@@ -208,21 +238,16 @@ export function get_bottom(id: Box): number {
 }
 
 /**
- * Creates a copy of the box object.
- *
- * @param id - Box object to copy
- * @returns New box object with same properties
- *
- * @remarks
- * Creates a shallow copy of the box. Modifications to the copy won't affect the original.
- *
+ * Makes a new box with the same sides, colours and text as `id` (it counts toward `max_boxes_count`).
+ * Changing the copy does not change the original.
+ * @param id - The box to copy.
+ * @returns The new box.
  * @example
- * ```typescript
- * const originalBox = box.new(10, 105, 20, 100);
- * const copiedBox = box.copy(originalBox);
- *
- * // Modify copy without affecting original
- * copiedBox.top = 110;
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_bgcolor(box.copy(b), color.new(color.red, 80)); // a red copy over the same bars
+ * });
  * ```
  */
 export function copy(id: Box): Box {
@@ -234,16 +259,17 @@ export function copy(id: Box): Box {
 // =============================================================================
 
 /**
- * Sets the left border x coordinate.
- *
- * @param id - Box object to modify
- * @param left - New left border coordinate
- * @returns Modified box object
- *
+ * Moves the box's left side. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param left - New x: a bar index, a UNIX time in ms or a pane percent, by the box's xloc. A bar index is rounded
+ *   down.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_left(box, 15); // Move left edge to bar 15
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_left(b, c.i - 20);
+ * });
  * ```
  */
 export function set_left(id: Box, left: number): Box {
@@ -254,16 +280,17 @@ export function set_left(id: Box, left: number): Box {
 }
 
 /**
- * Sets the right border x coordinate.
- *
- * @param id - Box object to modify
- * @param right - New right border coordinate
- * @returns Modified box object
- *
+ * Moves the box's right side, for example to stretch a zone to the current bar. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param right - New x: a bar index, a UNIX time in ms or a pane percent, by the box's xloc. A bar index is rounded
+ *   down.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_right(box, 25); // Move right edge to bar 25
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_right(b, c.i + 10); // reach 10 bars into the future
+ * });
  * ```
  */
 export function set_right(id: Box, right: number): Box {
@@ -274,16 +301,16 @@ export function set_right(id: Box, right: number): Box {
 }
 
 /**
- * Sets the top border price level.
- *
- * @param id - Box object to modify
- * @param top - New top border price
- * @returns Modified box object
- *
+ * Moves the box's top side. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param top - New top price.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_top(box, 110); // Move top edge to price 110
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_top(b, c.get(high, 10));
+ * });
  * ```
  */
 export function set_top(id: Box, top: number): Box {
@@ -293,16 +320,16 @@ export function set_top(id: Box, top: number): Box {
 }
 
 /**
- * Sets the bottom border price level.
- *
- * @param id - Box object to modify
- * @param bottom - New bottom border price
- * @returns Modified box object
- *
+ * Moves the box's bottom side. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param bottom - New bottom price.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_bottom(box, 95); // Move bottom edge to price 95
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_bottom(b, c.get(low, 10));
+ * });
  * ```
  */
 export function set_bottom(id: Box, bottom: number): Box {
@@ -312,17 +339,17 @@ export function set_bottom(id: Box, bottom: number): Box {
 }
 
 /**
- * Sets the left and top coordinates.
- *
- * @param id - Box object to modify
- * @param left - New left border coordinate
- * @param top - New top border price
- * @returns Modified box object
- *
+ * Moves the box's top-left corner (left side and top price). Does nothing on a deleted box.
+ * @param id - The box.
+ * @param left - New x of the left side, by the box's xloc. A bar index is rounded down.
+ * @param top - New top price.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_lefttop(box, 12, 108); // Move top-left corner
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_lefttop(b, c.i - 20, c.get(high, 20));
+ * });
  * ```
  */
 export function set_lefttop(id: Box, left: number, top: number): Box {
@@ -334,17 +361,17 @@ export function set_lefttop(id: Box, left: number, top: number): Box {
 }
 
 /**
- * Sets the right and bottom coordinates.
- *
- * @param id - Box object to modify
- * @param right - New right border coordinate
- * @param bottom - New bottom border price
- * @returns Modified box object
- *
+ * Moves the box's bottom-right corner (right side and bottom price). Does nothing on a deleted box.
+ * @param id - The box.
+ * @param right - New x of the right side, by the box's xloc. A bar index is rounded down.
+ * @param bottom - New bottom price.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_rightbottom(box, 25, 98); // Move bottom-right corner
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i - 1, c.low);
+ *   box.set_rightbottom(b, c.i, c.low);
+ * });
  * ```
  */
 export function set_rightbottom(id: Box, right: number, bottom: number): Box {
@@ -356,22 +383,20 @@ export function set_rightbottom(id: Box, right: number, bottom: number): Box {
 }
 
 /**
- * Sets the coordinate system for the box.
- *
- * @param id - Box object to modify
- * @param left - New left border coordinate
- * @param right - New right border coordinate
- * @param xloc - New coordinate system ('bar_index', 'bar_time' or 'pane')
- * @returns Modified box object
- *
- * @remarks
- * When changing xloc, you must provide appropriate x coordinates for the new system.
- *
+ * Changes what the box's x coordinates are and sets its left and right sides in that unit. Does nothing on a
+ * deleted box.
+ * @param id - The box.
+ * @param left - New x of the left side, in the unit of `xloc`.
+ * @param right - New x of the right side, in the unit of `xloc`.
+ * @param xloc - `xloc.bar_index` (bar indexes), `xloc.bar_time` (UNIX times in ms) or `xloc.pane` (percents of the
+ *   pane's width).
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * // Change to timestamp-based coordinates
- * box.set_xloc(box, 1609459200000, 1609545600000, 'bar_time');
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_xloc(b, c.time - 3600000, c.time, xloc.bar_time);
+ * });
  * ```
  */
 export function set_xloc(id: Box, left: number, right: number, xloc: 'bar_index' | 'bar_time' | 'pane'): Box {
@@ -383,16 +408,16 @@ export function set_xloc(id: Box, left: number, right: number, xloc: 'bar_index'
 }
 
 /**
- * Sets the horizontal extension mode.
- *
- * @param id - Box object to modify
- * @param extend - New extension mode
- * @returns Modified box object
- *
+ * Sets whether the box continues sideways to the edge of the pane. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param extend - `extend.none`, `extend.left`, `extend.right` or `extend.both`.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_extend(box, 'right'); // Extend box to the right
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_extend(b, extend.right);
+ * });
  * ```
  */
 export function set_extend(id: Box, extend: 'none' | 'left' | 'right' | 'both'): Box {
@@ -406,16 +431,16 @@ export function set_extend(id: Box, extend: 'none' | 'left' | 'right' | 'both'):
 // =============================================================================
 
 /**
- * Sets the border color.
- *
- * @param id - Box object to modify
- * @param borderColor - New border color
- * @returns Modified box object
- *
+ * Sets the colour of the box's border. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param borderColor - New colour (`color.red`, `"#FF0000"`, `color.new(color.red, 50)`...).
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_border_color(box, '#FF0000'); // Red border
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_border_color(b, color.red);
+ * });
  * ```
  */
 export function set_border_color(id: Box, borderColor: color): Box {
@@ -425,16 +450,16 @@ export function set_border_color(id: Box, borderColor: color): Box {
 }
 
 /**
- * Sets the border width.
- *
- * @param id - Box object to modify
- * @param width - New border width in pixels
- * @returns Modified box object
- *
+ * Sets the width of the box's border. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param width - New width in pixels; 0 draws no border.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_border_width(box, 2); // Thicker border
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_border_width(b, 2);
+ * });
  * ```
  */
 export function set_border_width(id: Box, width: number): Box {
@@ -444,16 +469,16 @@ export function set_border_width(id: Box, width: number): Box {
 }
 
 /**
- * Sets the border style.
- *
- * @param id - Box object to modify
- * @param style - New border style
- * @returns Modified box object
- *
+ * Sets the style of the box's border. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param style - `line.style_solid`, `line.style_dotted` or `line.style_dashed`.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_border_style(box, 'dashed'); // Dashed border
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_border_style(b, line.style_dashed);
+ * });
  * ```
  */
 export function set_border_style(id: Box, style: 'solid' | 'dotted' | 'dashed'): Box {
@@ -463,16 +488,16 @@ export function set_border_style(id: Box, style: 'solid' | 'dotted' | 'dashed'):
 }
 
 /**
- * Sets the background fill color.
- *
- * @param id - Box object to modify
- * @param bgColor - New background color
- * @returns Modified box object
- *
+ * Sets the fill colour of the box. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param bgColor - New fill colour; a transparent one (`color.new(color.green, 80)`) keeps the bars visible.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_bgcolor(box, '#00FF0030'); // Transparent green fill
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_bgcolor(b, c.close > c.open ? color.new(color.green, 80) : color.new(color.red, 80));
+ * });
  * ```
  */
 export function set_bgcolor(id: Box, bgColor: color): Box {
@@ -486,16 +511,16 @@ export function set_bgcolor(id: Box, bgColor: color): Box {
 // =============================================================================
 
 /**
- * Sets the text content.
- *
- * @param id - Box object to modify
- * @param text - New text content
- * @returns Modified box object
- *
+ * Sets the text written inside the box. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param text - New text; `\n` starts a new line.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_text(box, 'Gap Filled'); // Update text
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_text(b, "Range " + str.tostring(c.high - c.low, "#.##"));
+ * });
  * ```
  */
 export function set_text(id: Box, text: string): Box {
@@ -505,16 +530,16 @@ export function set_text(id: Box, text: string): Box {
 }
 
 /**
- * Sets the text color.
- *
- * @param id - Box object to modify
- * @param textColor - New text color
- * @returns Modified box object
- *
+ * Sets the colour of the box's text. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param textColor - New text colour.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_text_color(box, '#FFFFFF'); // White text
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low, { text: "Zone" });
+ *   box.set_text_color(b, color.black);
+ * });
  * ```
  */
 export function set_text_color(id: Box, textColor: color): Box {
@@ -524,16 +549,16 @@ export function set_text_color(id: Box, textColor: color): Box {
 }
 
 /**
- * Sets the text size.
- *
- * @param id - Box object to modify
- * @param size - New text size
- * @returns Modified box object
- *
+ * Sets the size of the box's text. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param size - `size.tiny`, `size.small`, `size.normal`, `size.large`, `size.huge`, `size.auto`, or a size in points.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_text_size(box, 'large'); // Larger text
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low, { text: "Zone" });
+ *   box.set_text_size(b, size.large);
+ * });
  * ```
  */
 export function set_text_size(id: Box, size: string | number): Box {
@@ -543,16 +568,16 @@ export function set_text_size(id: Box, size: string | number): Box {
 }
 
 /**
- * Sets the horizontal text alignment.
- *
- * @param id - Box object to modify
- * @param align - New horizontal alignment
- * @returns Modified box object
- *
+ * Sets the horizontal place of the text inside the box. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param align - `text.align_left`, `text.align_center` or `text.align_right`.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_text_halign(box, 'center'); // Center text horizontally
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low, { text: "Zone" });
+ *   box.set_text_halign(b, text.align_left);
+ * });
  * ```
  */
 export function set_text_halign(id: Box, align: 'left' | 'center' | 'right'): Box {
@@ -562,16 +587,16 @@ export function set_text_halign(id: Box, align: 'left' | 'center' | 'right'): Bo
 }
 
 /**
- * Sets the vertical text alignment.
- *
- * @param id - Box object to modify
- * @param align - New vertical alignment
- * @returns Modified box object
- *
+ * Sets the vertical place of the text inside the box. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param align - `text.align_top`, `text.align_center` or `text.align_bottom`.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_text_valign(box, 'center'); // Center text vertically
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low, { text: "Zone" });
+ *   box.set_text_valign(b, text.align_top);
+ * });
  * ```
  */
 export function set_text_valign(id: Box, align: 'top' | 'center' | 'bottom'): Box {
@@ -581,16 +606,16 @@ export function set_text_valign(id: Box, align: 'top' | 'center' | 'bottom'): Bo
 }
 
 /**
- * Sets the text wrapping mode.
- *
- * @param id - Box object to modify
- * @param wrap - New text wrap mode
- * @returns Modified box object
- *
+ * Sets whether a long text wraps onto several lines to fit the width of the box. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param wrap - `text.wrap_auto` (wrap to the box's width) or `text.wrap_none` (each line stays whole).
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_text_wrap(box, 'auto'); // Enable text wrapping
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 3, c.high, c.i, c.low, { text: "A long note about this zone" });
+ *   box.set_text_wrap(b, text.wrap_auto);
+ * });
  * ```
  */
 export function set_text_wrap(id: Box, wrap: 'none' | 'auto'): Box {
@@ -600,16 +625,16 @@ export function set_text_wrap(id: Box, wrap: 'none' | 'auto'): Box {
 }
 
 /**
- * Sets the text font family.
- *
- * @param id - Box object to modify
- * @param font - New font family
- * @returns Modified box object
- *
+ * Sets the font of the box's text. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param font - `font.family_default` or `font.family_monospace`.
+ * @returns The same box.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.set_text_font_family(box, 'monospace'); // Monospace font
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low, { text: "123.45" });
+ *   box.set_text_font_family(b, font.family_monospace);
+ * });
  * ```
  */
 export function set_text_font_family(id: Box, font: 'default' | 'monospace'): Box {
@@ -619,19 +644,15 @@ export function set_text_font_family(id: Box, font: 'default' | 'monospace'): Bo
 }
 
 /**
- * Deletes the box object.
- *
- * @param id - Box object to delete
- *
- * @remarks
- * Removes the box from `box.all()`. As in PineScript, the deleted box is `na`: its getters
- * return NaN and its setters do nothing. Deleting it twice has no effect.
- *
+ * Removes the box from the chart and from `box.all`. Afterwards its getters return NaN and its setters do nothing;
+ * deleting it again does nothing.
+ * @param id - The box to delete.
  * @example
- * ```typescript
- * const box = box.new(10, 105, 20, 100);
- * box.delete(box);
- * // box.all() no longer contains it
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   if (c.i < c.n - 1) box.delete(b); // keep only the box of the last bar
+ * });
  * ```
  */
 export function delete_box(id: Box): void {
@@ -645,14 +666,33 @@ function pointX(point: ChartPoint, xloc: 'bar_index' | 'bar_time' | 'pane'): num
 }
 
 /**
- * All live boxes, in creation order (PineScript `box.all`). A new array.
+ * Returns the boxes that are still on the chart, oldest first. The array is a copy.
+ * (In a script, `box.all` is read as a value, without a call.)
+ * @returns The live boxes in creation order.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   if (c.i === c.n - 1) for (const b of box.all) box.set_right(b, c.i);
+ * });
+ * ```
  */
 export function all(): Box[] {
   return allDrawings('box');
 }
 
 /**
- * Sets the left and top borders from a chart point (`point.index` or `point.time` by xloc, and `point.price`).
+ * Moves the box's top-left corner to a chart point: its `index` for a `xloc.bar_index` box, its `time` for a
+ * `xloc.bar_time` box (NaN when the point has none), and its `price`. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param point - The new top-left corner.
+ * @returns The same box.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low);
+ *   box.set_top_left_point(b, chart.point.from_index(c.i - 20, c.get(high, 20)));
+ * });
+ * ```
  */
 export function set_top_left_point(id: Box, point: ChartPoint): Box {
   if (isDeleted(id)) return id;
@@ -662,7 +702,17 @@ export function set_top_left_point(id: Box, point: ChartPoint): Box {
 }
 
 /**
- * Sets the right and bottom borders from a chart point (`point.index` or `point.time` by xloc, and `point.price`).
+ * Moves the box's bottom-right corner to a chart point (see `box.set_top_left_point`). Does nothing on a deleted box.
+ * @param id - The box.
+ * @param point - The new bottom-right corner.
+ * @returns The same box.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i - 1, c.low);
+ *   box.set_bottom_right_point(b, chart.point.now(c.low));
+ * });
+ * ```
  */
 export function set_bottom_right_point(id: Box, point: ChartPoint): Box {
   if (isDeleted(id)) return id;
@@ -672,8 +722,17 @@ export function set_bottom_right_point(id: Box, point: ChartPoint): Box {
 }
 
 /**
- * Sets the text formatting: `text.format_none`, `text.format_bold`, `text.format_italic`,
- * or `text.format_bold + text.format_italic`.
+ * Makes the box's text bold, italic, both or plain. Does nothing on a deleted box.
+ * @param id - The box.
+ * @param formatting - `text.format_bold`, `text.format_italic`, their sum, or `text.format_none`.
+ * @returns The same box.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   const b = box.new(c.i - 10, c.high, c.i, c.low, { text: "Zone" });
+ *   box.set_text_formatting(b, text.format_bold);
+ * });
+ * ```
  */
 export function set_text_formatting(id: Box, formatting: number): Box {
   if (isDeleted(id)) return id;

@@ -101,7 +101,7 @@ const slug = (title: string): string =>
   title.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'indicator';
 
 /**
- * Makes an indicator of a script body:
+ * Host-side: makes an indicator of a script body, for a program that runs scripts (a script does not call it):
  *
  * ```js
  * const ewo = defineIndicator(() => {
@@ -116,6 +116,9 @@ const slug = (title: string): string =>
  *
  * The declarations are read from a first run on two sample bars, the first time they are asked for. Strict mode is on
  * by default (see {@link DefineIndicatorOptions}).
+ * @param body - The script: a function that runs its statements (`indicator()`, inputs, plots...).
+ * @param options - Strict mode and the other run options. Default: `{}`.
+ * @returns The indicator: its declarations (title, inputs, outputs) and `calculate` / `run` / `createRun`.
  */
 export function defineIndicator(body: () => void, options: DefineIndicatorOptions = {}): IndicatorDefinition {
   if (typeof body !== 'function') {

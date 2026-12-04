@@ -33,7 +33,7 @@ import { checkSumLength } from '../ta/limits.js';
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.abs(5) // Returns: 5
  * math.abs(-5) // Returns: 5
  * math.abs(0) // Returns: 0
@@ -72,7 +72,7 @@ export function abs(value: float | Series): float | Series {
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.ceil(4.2) // Returns: 5
  * math.ceil(4.8) // Returns: 5
  * math.ceil(-4.2) // Returns: -4
@@ -112,7 +112,7 @@ export function ceil(value: float | Series): int | Series {
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.floor(4.2) // Returns: 4
  * math.floor(4.8) // Returns: 4
  * math.floor(-4.2) // Returns: -5
@@ -160,7 +160,7 @@ export function floor(value: float | Series): int | Series {
  * - an infinite value gives na
  *
  * @example
- * ```typescript
+ * ```js
  * math.round(4.2) // Returns: 4
  * math.round(4.5) // Returns: 5
  * math.round(-2.5) // Returns: -3
@@ -267,7 +267,7 @@ const CONSTANT_SCALE = 10n ** 16n;
  * - the same expression with a series operand (`close / 255`) is not rounded: do not wrap it
  *
  * @example
- * ```typescript
+ * ```js
  * // Pine: var const float i_255 = 1 / 255
  * const i_255 = math.constant(1 / 255) // 0.003921568627451 (JavaScript: 0.00392156862745098)
  * math.constant(1 / 7) // 0.1428571428571428 (JavaScript: 0.14285714285714285)
@@ -301,7 +301,7 @@ export function constant(value: float): float {
  * - If any argument is a Series, returns a Series; otherwise returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.max(1, 2, 3) // Returns: 3
  * math.max(-1, -5, -2) // Returns: -1
  * math.max(10) // Returns: 10
@@ -351,7 +351,7 @@ export function max(...values: (float | Series)[]): float | Series {
  * - If any argument is a Series, returns a Series; otherwise returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.min(1, 2, 3) // Returns: 1
  * math.min(-1, -5, -2) // Returns: -5
  * math.min(10) // Returns: 10
@@ -402,7 +402,7 @@ export function min(...values: (float | Series)[]): float | Series {
  *   pending correction is subtracted before the division (math.avg(0.1, 0.2, 0.3) = 0.19999999999999998)
  *
  * @example
- * ```typescript
+ * ```js
  * math.avg(1, 2, 3) // Returns: 2
  * math.avg(10, 20) // Returns: 15
  * math.avg(5) // Returns: 5
@@ -473,7 +473,7 @@ function avgOf(nums: number[]): number {
  *   gives the sum of the last `length` earlier values
  *
  * @example
- * ```typescript
+ * ```js
  * math.sum([1, 2, 3, 4, 5], 3) // Returns: [NaN, NaN, 6, 9, 12]
  * // Explanation: [NaN, NaN, 1+2+3, 2+3+4, 3+4+5]
  * ```
@@ -514,7 +514,7 @@ export function sum(
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.sqrt(9) // Returns: 3
  * math.sqrt(16) // Returns: 4
  * math.sqrt(2) // Returns: 1.414...
@@ -555,7 +555,7 @@ export function sqrt(value: float | Series): float | Series {
  * - If any argument is a Series, returns a Series; if all are numbers, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.pow(2, 3) // Returns: 8 (2³)
  * math.pow(10, 2) // Returns: 100
  * math.pow(5, 0) // Returns: 1
@@ -604,7 +604,7 @@ export function pow(base: float | Series, exponent: float | Series): float | Ser
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.exp(0) // Returns: 1
  * math.exp(1) // Returns: 2.71828... (e)
  * math.exp(2) // Returns: 7.389...
@@ -646,7 +646,7 @@ export function exp(value: float | Series): float | Series {
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.log(1) // Returns: 0
  * math.log(Math.E) // Returns: 1
  * math.log(10) // Returns: 2.302...
@@ -687,7 +687,7 @@ export function log(value: float | Series): float | Series {
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.log10(10) // Returns: 1
  * math.log10(100) // Returns: 2
  * math.log10(1000) // Returns: 3
@@ -728,7 +728,7 @@ export function log10(value: float | Series): float | Series {
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.sin(0) // Returns: 0
  * math.sin(Math.PI / 2) // Returns: 1
  * math.sin(Math.PI) // Returns: 0 (approximately)
@@ -769,7 +769,7 @@ export function sin(value: float | Series): float | Series {
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.cos(0) // Returns: 1
  * math.cos(Math.PI / 2) // Returns: 0 (approximately)
  * math.cos(Math.PI) // Returns: -1
@@ -810,7 +810,7 @@ export function cos(value: float | Series): float | Series {
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.tan(0) // Returns: 0
  * math.tan(Math.PI / 4) // Returns: 1
  * math.tan(Math.PI / 6) // Returns: 0.577... (1/√3)
@@ -850,7 +850,7 @@ export function tan(value: float | Series): float | Series {
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.asin(0) // Returns: 0
  * math.asin(1) // Returns: 1.5707... (π/2)
  * math.asin(0.5) // Returns: 0.5235... (π/6)
@@ -891,7 +891,7 @@ export function asin(value: float | Series): float | Series {
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.acos(1) // Returns: 0
  * math.acos(0) // Returns: 1.5707... (π/2)
  * math.acos(0.5) // Returns: 1.0471... (π/3)
@@ -932,7 +932,7 @@ export function acos(value: float | Series): float | Series {
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.atan(0) // Returns: 0
  * math.atan(1) // Returns: 0.7853... (π/4)
  * math.atan(-1) // Returns: -0.7853... (-π/4)
@@ -972,7 +972,7 @@ export function atan(value: float | Series): float | Series {
  * - If degrees is a Series, returns a Series; if degrees is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.toradians(0) // Returns: 0
  * math.toradians(90) // Returns: 1.5707... (π/2)
  * math.toradians(180) // Returns: 3.1415... (π)
@@ -1012,7 +1012,7 @@ export function toradians(degrees: float | Series): float | Series {
  * - If radians is a Series, returns a Series; if radians is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.todegrees(0) // Returns: 0
  * math.todegrees(Math.PI / 2) // Returns: 90
  * math.todegrees(Math.PI) // Returns: 180
@@ -1040,8 +1040,17 @@ export function todegrees(radians: float | Series): float | Series {
 }
 
 /**
- * PineScript's seeded generator: Java's linear congruential generator (`java.util.Random`), `nextDouble()`.
- * Each generator draws one number per call.
+ * Makes a repeatable random number generator: the same seed always gives the same sequence of numbers (the
+ * sequence of `math.random(min, max, seed)`). Each call of the generator draws the next number. In a script, prefer
+ * `math.random(min, max, seed)`.
+ * @param seed - Whole number that picks the sequence.
+ * @returns A function `(min?, max?)` that gives the next number, from `min` (included, default 0) to `max`
+ *   (excluded, default 1).
+ * @example
+ * ```js
+ * const draw = math.seededRandom(42);
+ * const first = draw(0, 100);
+ * ```
  */
 export function seededRandom(seed: int): (min?: float, max?: float) => float {
   const mask = (1n << 48n) - 1n;
@@ -1092,7 +1101,7 @@ export function restoreRandom(saved: Map<number, (min?: float, max?: float) => f
  *   with the same seed use `callsite.random(seed)`
  *
  * @example
- * ```typescript
+ * ```js
  * math.random() // Returns: value between 0 and 1 (e.g., 0.234...)
  * math.random(0, 10) // Returns: value between 0 and 10 (e.g., 7.45...)
  * math.random(0, 1, 42) // Returns: 0.7275636800328681 on the first call, as PineScript
@@ -1129,7 +1138,7 @@ export function random(min?: float, max?: float, seed?: int): float {
  * - If value is a Series, returns a Series; if value is a number, returns a number
  *
  * @example
- * ```typescript
+ * ```js
  * math.sign(5) // Returns: 1
  * math.sign(-3) // Returns: -1
  * math.sign(0) // Returns: 0
@@ -1158,15 +1167,15 @@ export function sign(value: float | Series): int | Series {
 }
 
 /**
- * Rounds a value to the nearest mintick.
+ * Rounds a price to the nearest tick, the smallest price step of the symbol (`syminfo.mintick`). Use it for levels
+ * that must be real prices (a stop, a target).
  *
- * @param number - The number to round or Series
- * @param mintick - Optional mintick value (defaults to requiring syminfo context)
- * @returns The number rounded to tick precision
+ * @param number - The price to round: a number or a Series
+ * @param mintick - The tick size, e.g. 0.01. Default in a script: the chart symbol's tick (`syminfo.mintick`);
+ *   called outside a script it is required (it throws without it)
+ * @returns The value rounded to the tick: a Series for a Series, a number for a number
  *
  * @remarks
- * - **PineScript v6 signature**: `math.round_to_mintick(number)` - uses implicit syminfo.mintick
- * - **JavaScript signature**: Requires explicit `mintick` OR use `createContext()` with syminfo
  * - Rounds to the nearest value divisible by mintick
  * - Returns NaN for NaN input
  * - If number is a Series, returns a Series; if number is a float, returns a float
@@ -1178,14 +1187,10 @@ export function sign(value: float | Series): int | Series {
  *   (-1.075 -> -1.08, 1.005 -> 1.01, 2.675 -> 2.68 at mintick 0.01)
  *
  * @example
- * ```typescript
- * // Direct call with explicit mintick
- * const rounded = math.round_to_mintick(1.2345, 0.01); // Returns: 1.23
- * const rounded2 = math.round_to_mintick(1.2367, 0.01); // Returns: 1.24
- *
- * // Or use context API for cleaner syntax
- * const { math } = createContext({ syminfo: { mintick: 0.01 } });
- * const rounded = math.round_to_mintick(1.2345); // Returns: 1.23
+ * ```js
+ * const stop = math.round_to_mintick(low.mul(0.98));
+ * plot(stop, "Stop");
+ * math.round_to_mintick(1.2345, 0.01) // Returns: 1.23
  * ```
  */
 export function round_to_mintick(number: Series, mintick?: float): Series;
@@ -1264,7 +1269,11 @@ function roundToTick(number: number, mintick: number): number {
 }
 
 // Constants
+/** Pi, the ratio of a circle's circumference to its diameter: 3.141592653589793. */
 export const pi = Math.PI;
+/** Euler's number e, the base of natural logarithms (`math.log`): 2.718281828459045. */
 export const e = Math.E;
-export const phi = 1.618033988749895; // Golden ratio
-export const rphi = 0.6180339887498948; // Reciprocal of golden ratio: 1 / phi
+/** The golden ratio: 1.618033988749895. */
+export const phi = 1.618033988749895;
+/** The reciprocal of the golden ratio (1 / phi): 0.6180339887498948. */
+export const rphi = 0.6180339887498948;

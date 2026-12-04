@@ -75,12 +75,33 @@ import type {
 } from '../runtime/types.js';
 import { BarData, Series, MAX_BARS_BACK, historyError } from '../runtime/series.js';
 import * as taSeries from '../ta-series.js';
+import type { TaNamespace } from './api/ta.js';
+import type { StrategyNamespace } from './api/strategy.js';
+import type {
+  BarmergeNamespace,
+  BarstateNamespace,
+  ChartNamespace,
+  DividendsNamespace,
+  EarningsNamespace,
+  RequestNamespace,
+  SessionNamespace,
+  SplitsNamespace,
+  SyminfoNamespace,
+  TickerNamespace,
+  TimeframeNamespace,
+} from './api/context.js';
+import type { CalcNamespace } from './api/calc.js';
+import type { ColorNamespace } from './api/color.js';
+import type { LogNamespace } from './api/log.js';
+import type { AlertApi } from './api/alert.js';
+import type { TableNamespace } from './api/table.js';
 import { taStep, type BarStep } from '../ta/step.js';
 import * as incremental from './incremental.js';
 import { outerWrites } from './closure-writes.js';
 import * as pineConstants from './constants.js';
 import { drawingNamespace, isPlainObject, namedArguments, unknownArgument } from './drawing-args.js';
 import * as colorCore from '../color/index.js';
+import * as compareCore from '../compare/index.js';
 import { inputColorDefault, isColorText } from '../color/parse.js';
 import { fixnan as fixnanValues, isNA, nz as nzValue } from '../utils/index.js';
 import { externalSource } from '../utils/source-resolver.js';
@@ -111,11 +132,23 @@ import {
 export { holdDrawing, releaseDrawing, type DrawingVariable } from '../drawing/registry.js';
 
 /**
- * A PineScript `var` variable of a drawing type (`var line l = na`): the object it refers to is not deleted by the
- * maximum count; assigning another object (or `undefined` for `na`) releases the one before. Its value is a
- * {@link persist} box: an incremental run puts it back with the drawings (#196). Declare it in the script body.
+ * A variable that holds one drawing (a line, label, box...) from bar to bar and keeps it alive: the object it holds is
+ * never deleted by the `max_*_count` limit of the script. Use it to create one object and move it, instead of a new
+ * object on each bar. Assigning another object (or `undefined` for na) releases the one before, which the limit can
+ * delete again. Declare it in the script body (outside the bar loops), then read and write `.value` in a bar loop.
+ * @param initial - The object held from the start. Default: none (`.value` is `undefined`).
+ * @returns A box whose `.value` is the held object, or `undefined`.
+ * @example
+ * ```js
+ * const level = varDrawing();
+ * eachBar((c) => {
+ *   if (c.i === c.n - 1) level.value = line.new(c.i - 20, c.close, c.i, c.close, { color: color.orange });
+ * });
+ * ```
  */
-export function varDrawing<T extends object>(initial?: T): DrawingVariable<T> {
+// Without an initial object the kind is not known: `.value` is any drawing, so `line.delete(v.value)` checks.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function varDrawing<T extends object = any>(initial?: T): DrawingVariable<T> {
   const box = persist<T | undefined>(initial ? holdDrawing(initial) : undefined);
   return {
     get value() {
@@ -867,23 +900,28 @@ function setVarip(recorder: StrategyRecorder, values: unknown[]): void {
 }
 
 /**
- * Runs a strategy once more on a bar, inside the bar (PineScript `calc_on_order_fills` and calculations on the
- * ticks of history bars): `bars` holds the bars up to that bar, the last one as it stands at the tick (its close is
- * the tick price, its high and low the extremes reached so far). The script's variables come back to their state at
- * the start of the bar (PineScript rollback), except `varip` ones. In strategy.eachBar(), the bars before replay the
- * engine's answers that the main run recorded (their order calls are dropped), and the bar itself calls
- * `options.engine` without processBar / processClose (the host is filling its orders). That bar is a confirmed
- * history bar (`barstate.isconfirmed`); `barstate.islast`, `last_bar_index` and `BarContext.n` keep the chart's last
- * bar. Strategy risk rules are not declared again, and the outputs (plots, drawings) are dropped. Re-entrant: the host
- * calls it inside the bar loop of the main run.
+ * Host-side: runs a strategy once more on one bar, inside the bar (calculation on order fills, or on the ticks of
+ * history bars). Scripts never call it. `bars` holds the bars up to that bar, the last one as it stands at the tick
+ * (its close is the tick price, its high and low the extremes reached so far). The script's variables come back to
+ * their state at the start of the bar, except `varip` ones. In strategy.eachBar(), the bars before replay the engine's
+ * answers that the main run recorded (their order calls are dropped), and the bar itself calls `options.engine`
+ * without processBar / processClose (the host is filling its orders). That bar is a confirmed history bar
+ * (`barstate.isconfirmed`); `barstate.islast`, `last_bar_index` and `BarContext.n` keep the chart's last bar. Risk
+ * rules are not declared again, and the outputs (plots, drawings) are dropped. Re-entrant: the host calls it inside
+ * the bar loop of the main run.
  *
- * Resumed runs (#206): the intrabar runs of a backtest (same recorder, script, inputs, chart and engine) keep the state
- * of the script as createScriptRun does, so a run calculates its bar only (and the bars since the previous intrabar
- * run), not all the bars before it; the order calls and `strategy.*` reads are the same as in a full run. The bars
- * before `options.bar` must be the main run's (the same on every call). A script that keeps state outside `persist()`
- * boxes (a `let` variable outside the callbacks that a callback changes), or uses a feature that is not resumed, gets
- * full runs (`fullRunReason`); the first resumed runs are also calculated in full and compared (`verify`). A resumed
- * run gives its order calls to the engine once it has ended.
+ * Resumed runs: the intrabar runs of a backtest (same recorder, script, inputs, chart and engine) keep the state of
+ * the script as createScriptRun does, so a run calculates its bar only (and the bars since the previous intrabar run);
+ * the order calls and `strategy.*` reads are the same as in a full run. The bars before `options.bar` must be the main
+ * run's (the same on every call). A script that keeps state outside `persist()` boxes, or uses a feature that is not
+ * resumed, gets full runs (`fullRunReason`); the first resumed runs are also calculated in full and compared
+ * (`verify`). A resumed run gives its order calls to the engine once it has ended.
+ * @param body - The script body, as given to executeScript().
+ * @param bars - The bars up to and including the bar calculated inside, oldest first.
+ * @param inputs - Input values by input id, as given to the main run.
+ * @param chart - The chart context of the main run.
+ * @param options - The bar, the chart's last bar index, the main run's engine and recorder, and the resume settings.
+ * @returns The first bar calculated, whether the run was resumed, and why the runs are full ones (or null).
  */
 export function executeIntrabar(
   body: () => void,
@@ -1122,7 +1160,8 @@ function sameResult(a: unknown, b: unknown): boolean {
 }
 
 /**
- * A script that calculates only the newest bars on a live update (#196). The first update is a full run; it keeps,
+ * Host-side: a script that calculates only the newest bars on a live update. Scripts never call it. The first
+ * update is a full run; it keeps,
  * for the next one, what the script created (its Series, ta.* calls, eachBar() blocks, persist() boxes and plots) with
  * their state at the end of the last confirmed bar. An update whose bars are the same up to the forming bar of the
  * previous update (a new price of the forming bar, or new bars after it) runs the script again from that bar only;
@@ -1134,6 +1173,13 @@ function sameResult(a: unknown, b: unknown): boolean {
  * compared (`verify`): a difference makes the next updates full runs. Not resumed yet, so calculated in full: drawings,
  * request.security, strategies, varip, timenow, last_bar_index, BarContext.n, barstate.islastconfirmedhistory
  * (`fullRunReason` names the first one met).
+ * @param body - The script body, a function that runs the script's statements.
+ * @param inputs - Input values by input id. Default: `{}` (every input at its default).
+ * @param chart - The chart context (timeframe, time zone, session, symbol...); an update can give a new one.
+ *   Default: `{}`.
+ * @param options - The executeScript() options, plus `verify` (resumed updates also run in full and compared).
+ *   Default: `{}`.
+ * @returns A run: call `update(bars, chart?)` on each change of the bars; `fullRunReason` says why it does not resume.
  */
 export function createScriptRun(
   body: () => void,
@@ -1233,14 +1279,24 @@ let varipRun: VaripRun = { slot: 0, recorder: null, mode: 'live', scratch: null 
 
 /** A `varip` variable: `.value` reads and writes it. */
 export interface VaripVariable<T> {
+  /** The current value of the variable. */
   value: T;
 }
 
 /**
- * PineScript `varip`: a variable that keeps the changes made in the intrabar runs of a strategy (PineScript
- * rollback leaves it alone). A plain `let` variable of the script comes back to its value at the start of the bar
- * in each intrabar run; a `varip` one does not. Declare it once in the script body (outside the callbacks), in the
- * same order on each run; read and write it in strategy.eachBar(). Without intrabar runs it is a plain variable.
+ * A strategy variable that keeps the changes made while a bar is calculated again inside the bar (on order fills or
+ * ticks). A plain variable comes back to its value at the start of the bar on each of those runs; a `varip` one does
+ * not, so it can count fills or ticks. Declare it once in the script body (outside the callbacks), in the same order
+ * on each run; read and write `.value` in strategy.eachBar(). Without intrabar runs it is a plain variable.
+ * @param initial - The starting value.
+ * @returns A box whose `.value` reads and writes the variable.
+ * @example
+ * ```js
+ * const updatesInTrade = varip(0);
+ * strategy.eachBar((c) => {
+ *   if (strategy.position_size !== 0) updatesInTrade.value += 1;
+ * });
+ * ```
  */
 export function varip<T>(initial: T): VaripVariable<T> {
   collector();
@@ -1280,22 +1336,23 @@ export function varip<T>(initial: T): VaripVariable<T> {
 
 /** A `persist` variable: `.value` reads and writes it. */
 export interface PersistVariable<T> {
+  /** The current value of the variable. */
   value: T;
 }
 
 /**
- * PineScript `var` kept by the runtime (#196): a variable that keeps its value from one bar to the next. Declare it in
- * the script body (outside the callbacks), in the same order on each run, and read and write it in one eachBar()
- * callback. In a plain run it is a plain variable. In an incremental run (createScriptRun), the runtime keeps its value
- * at the end of the last confirmed bar and puts it back before the forming bar is calculated again: use it instead of
- * a `let` variable outside the callback, which a resumed run cannot put back.
- *
- * The run is calculated in full (not resumed) when the variable is read or written outside an eachBar() callback, by
- * two eachBar() blocks, or holds something else than plain data (numbers, strings, booleans, arrays, plain objects,
- * Map, Set).
- *
- * ```typescript
- * const dir = persist(0);                     // var dir = 0
+ * A variable that keeps its value from one bar to the next, kept by the runtime. Declare it in the script body
+ * (outside the callbacks), in the same order on each run, and read and write `.value` in one eachBar() callback. On a
+ * live chart the runtime saves its value at the end of the last confirmed bar and puts it back before the forming bar
+ * is calculated again, so only the newest bar is calculated: prefer it to a `let` variable outside the callback.
+ * The script is calculated in full on each update (same results, slower) when the variable is used outside an
+ * eachBar() callback, by two eachBar() blocks, or holds something else than plain data (numbers, strings, booleans,
+ * arrays, plain objects, Map, Set). Calling it inside a bar loop throws.
+ * @param initial - The value before the first bar.
+ * @returns A box whose `.value` reads and writes the variable.
+ * @example
+ * ```js
+ * const dir = persist(0);
  * const trend = eachBar((c) => {
  *   if (c.close > c.get(close, 1)) dir.value = 1;
  *   else if (c.close < c.get(close, 1)) dir.value = -1;
@@ -1352,30 +1409,46 @@ export function persist<T>(initial: T): PersistVariable<T> {
 
 // ── Declarations ─────────────────────────────────────────────────────────────
 
+/** Options of {@link indicator}. */
 export interface IndicatorOptions {
+  /** Short name shown in the chart legend. Default: the title. */
   shorttitle?: string;
-  /** true: drawn on the price pane; false (default, as PineScript): in its own pane. */
+  /** true: drawn on the price pane; false: in its own pane below the chart. Default: false. */
   overlay?: boolean;
+  /** Number of decimals of the values shown in the legend and on the price scale. Default: the host's choice (the symbol's precision). */
   precision?: number;
+  /** Number format of the values: `format.price`, `format.volume`, `format.percent`, `format.mintick` or `format.inherit`. Default: `format.inherit`. */
   format?: string;
-  /** The price scale: `scale.right`, `scale.left` or `scale.none` (recorded in `metadata.scale` for the host). */
+  /** The price scale the script uses: `scale.right`, `scale.left` or `scale.none`. Default: the host's choice. */
   scale?: 'right' | 'left' | 'none';
-  /** Lines kept before the oldest are deleted (default 50; PineScript keeps up to 5 more). */
+  /** Most lines kept alive; above it the oldest are deleted (a few more may stay for a moment). Default: 50. */
   max_lines_count?: number;
-  /** Labels kept before the oldest are deleted (default 50). */
+  /** Most labels kept alive; above it the oldest are deleted. Default: 50. */
   max_labels_count?: number;
-  /** Boxes kept before the oldest are deleted (default 50). */
+  /** Most boxes kept alive; above it the oldest are deleted. Default: 50. */
   max_boxes_count?: number;
-  /** Polylines kept before the oldest are deleted (default 50). */
+  /** Most polylines kept alive; above it the oldest are deleted. Default: 50. */
   max_polylines_count?: number;
   /**
-   * Not in PineScript, instead of `overlay`: 'price' (on the price chart), 'separate' (its own pane) or 'auto' (chosen
-   * from the plotted values: on the price chart when they are prices, an average; in its own pane otherwise, an RSI).
+   * Where the script is drawn, instead of `overlay` (give one of the two): 'price' (on the price pane), 'separate'
+   * (its own pane) or 'auto' (chosen from the plotted values: the price pane when they are prices, like an average;
+   * its own pane otherwise, like an RSI). Default: not set (`overlay` decides).
    */
   pane?: 'price' | 'separate' | 'auto';
 }
 
-/** PineScript `indicator()` — declares the script's metadata. */
+/**
+ * Declares the script as an indicator: its title, its pane and how its values are shown. Call it once, at the top
+ * of the script (a script declares either `indicator()` or `strategy()`). A script without a declaration runs with
+ * the title "Untitled" in its own pane.
+ * @param title - Name of the script, shown in the legend and the settings.
+ * @param options - Pane, short title, number format and drawing limits. Default: `{}` (own pane).
+ * @example
+ * ```js
+ * indicator("My SMA", { overlay: true, precision: 2 });
+ * plot(ta.sma(close, 20), "SMA");
+ * ```
+ */
 export function indicator(title: string, options: IndicatorOptions = {}): void {
   const c = collector();
   declare(c, 'indicator');
@@ -1408,49 +1481,59 @@ function declare(c: Collector, kind: 'indicator' | 'strategy'): void {
   c.declaration = kind;
 }
 
-/** Options of every `input.*` kind (PineScript `group`, `inline`, `tooltip`, `confirm`, `display`, `active`). */
+/** Options of every `input.*` kind: where the input is listed in the settings and how it behaves. */
 export interface InputOptions {
-  /** Group title: every input with the same `group` is listed under it, at the place of the group's first input. */
+  /** Group title: every input with the same `group` is listed under it, at the place of the group's first input. Default: no group. */
   group?: string;
-  /** Inputs with the same `inline` id share one row of their group (ungrouped inputs share rows among themselves). */
+  /** Inputs with the same `inline` id share one row of their group (ungrouped inputs share rows among themselves). Default: a row of its own. */
   inline?: string;
-  /** Help text shown next to the input. */
+  /** Help text shown next to the input. Default: none. */
   tooltip?: string;
-  /** The host asks for the value when the script is added. */
+  /** true: the host asks for the value when the script is added to a chart. Default: false. */
   confirm?: boolean;
-  /** Where the value is shown besides the settings: 'all', 'none', 'status_line', 'data_window'. */
+  /**
+   * Where the value is shown besides the settings: `display.all`, `display.none`, `display.status_line` or
+   * `display.data_window`. Default: 'none' for bool, color, time and text_area inputs, 'all' for the others.
+   */
   display?: InputConfig['display'];
   /**
-   * PineScript `active`: false greys the input out in the settings (it keeps its value). A boolean as in
-   * PineScript (`active: showMa`), or a condition on input ids that a host can apply without running the script
-   * (`active: 'ma_1'`, `active: { input: 'type', ne: 'None' }`)
+   * false greys the input out in the settings (it keeps its value). A boolean (`active: showMa`), or a condition on
+   * input ids that a host can apply without running the script (`active: 'ma_1'`,
+   * `active: { input: 'type', ne: 'None' }`). Default: true.
    */
   active?: boolean | InputCondition;
   /**
-   * Not in PineScript: the id of the input (letters, digits and _), the name its value has in the inputs given to the
-   * run. Default: made from the title ("Fast length" gives fast_length), which changes when the title changes.
+   * The id of the input (letters, digits and _): the name of its value in the inputs given to the run. Default: made
+   * from the title ("Fast length" gives fast_length), which changes when the title changes.
    */
   id?: string;
 }
 
+/** Options of `input.int()` and `input.float()`. */
 export interface NumericInputOptions extends InputOptions {
+  /** Smallest value the user can enter. Default: no minimum. */
   minval?: number;
+  /** Largest value the user can enter. Default: no maximum. */
   maxval?: number;
+  /** Step of the arrows of the number field. Default: the host's choice (1 for an int). */
   step?: number;
-  /** The values to choose from (the host shows a drop-down list). */
+  /** The values to choose from (the host shows a drop-down list). Default: a free number field. */
   options?: number[];
 }
 
-/** A field of an enum made with `defineEnum()`: its name and title. `String(field)` is the title, as PineScript
- *  `str.tostring()` of an enum field. */
+/** A field of an enum made with `defineEnum()`: its name and title. `String(field)` is the title. */
 export interface EnumField {
+  /** The field's name, as written in `defineEnum()` (`"sma"`). */
   readonly name: string;
+  /** The field's title, shown in the settings (`"Simple"`); the name when the title was empty. */
   readonly title: string;
+  /** The title, so `String(field)` and `str.tostring(field)` give it. */
   toString(): string;
 }
 
+/** Options of `input.enum()`. */
 export interface EnumInputOptions extends InputOptions {
-  /** The fields to choose from (default: every field of the enum). */
+  /** The fields to choose from, all of the default's enum. Default: every field of the enum. */
   options?: EnumField[];
 }
 
@@ -1468,9 +1551,17 @@ class EnumFieldValue implements EnumField {
 const enumFieldsOf = new WeakMap<EnumField, readonly EnumField[]>();
 
 /**
- * PineScript `enum`: a set of named fields, each with a title (the name when the title is empty).
- * `const MaType = defineEnum({ sma: "Simple", ema: "Exponential" })`; `MaType.sma.title` is "Simple" and
- * `input.enum(MaType.sma, "Average")` returns `MaType.sma` or `MaType.ema`. Fields compare with `===`.
+ * Makes an enum: a fixed set of named fields, each with a title, for a choice list (`input.enum()`) or a state with
+ * a few values. Fields compare with `===`; `field.name` is the name, `field.title` and `String(field)` the title.
+ * @param fields - An object of field names and titles, e.g. `{ sma: "Simple", ema: "Exponential" }`; an empty title
+ *   is the name.
+ * @returns A frozen object with one {@link EnumField} per name.
+ * @example
+ * ```js
+ * const MaType = defineEnum({ sma: "Simple", ema: "Exponential" });
+ * const maType = input.enum(MaType.sma, "Average");
+ * plot(maType === MaType.ema ? ta.ema(close, 20) : ta.sma(close, 20), "MA");
+ * ```
  */
 export function defineEnum<K extends string>(fields: Record<K, string>): { readonly [P in K]: EnumField } {
   if (!isPlainObject(fields) || Object.keys(fields).length === 0) {
@@ -1488,7 +1579,9 @@ export function defineEnum<K extends string>(fields: Record<K, string>): { reado
   return Object.freeze(out) as { readonly [P in K]: EnumField };
 }
 
+/** Options of `input.string()`, `input.timeframe()`, `input.session()` and `input.symbol()`. */
 export interface StringInputOptions extends InputOptions {
+  /** The values to choose from (the host shows a drop-down list). Default: a free text field (or the kind's own picker). */
   options?: string[];
 }
 
@@ -1598,71 +1691,215 @@ function inputArgs<D, O extends object>(
   };
 }
 
-/** PineScript `input.*` — declares an input AND returns its current value. The arguments after the default can be
- *  named, as in PineScript: `input.int(14, "Length", { minval: 1 })`, `input.int(14, { title: "Length", minval: 1 })`,
- *  `input.int({ defval: 14, title: "Length" })`. */
+/**
+ * Script inputs: each `input.*` call declares a setting the user can change AND returns its current value (the
+ * user's value when there is one, else the default). The arguments after the default can be named:
+ * `input.int(14, "Length", { minval: 1 })`, `input.int(14, { title: "Length", minval: 1 })` or
+ * `input.int({ defval: 14, title: "Length" })`. The input id is the title in snake case ("Fast length" is
+ * `fast_length`); keep titles stable, a renamed input loses the user's value.
+ */
 export const input = strictNamespace('input', {
+  /**
+   * Declares a whole-number setting (a length, a count) and returns its value, rounded to an integer.
+   * @param defval - Default value, or every argument by name (`{ defval, title, minval... }`).
+   * @param title - Label in the settings, or the options with `title` in them. Default: none (id `input_int`).
+   * @param opts - `minval`, `maxval`, `step`, `options` (a choice list) and the common input options.
+   * @returns The current value: the user's value, else `defval`.
+   * @example
+   * ```js
+   * const length = input.int(14, "Length", { minval: 1, maxval: 500 });
+   * plot(ta.rsi(close, length), "RSI");
+   * ```
+   */
   int(defval: number | InputArgs<NumericInputOptions, number>, title?: string | InputArgs<NumericInputOptions, number>, opts?: NumericInputOptions): number {
     const a = inputArgs<number, NumericInputOptions>('int', defval, title, opts);
     return Math.round(registerNumeric('int', a.defval, a.title, a.opts));
   },
+  /**
+   * Declares a decimal-number setting (a multiplier, a percent, a level) and returns its value.
+   * @param defval - Default value, or every argument by name (`{ defval, title, minval... }`).
+   * @param title - Label in the settings, or the options with `title` in them. Default: none (id `input_float`).
+   * @param opts - `minval`, `maxval`, `step`, `options` (a choice list) and the common input options.
+   * @returns The current value: the user's value, else `defval`.
+   * @example
+   * ```js
+   * const mult = input.float(2.0, "Multiplier", { minval: 0.1, step: 0.1 });
+   * const [basis, upper, lower] = ta.bb(close, 20, mult);
+   * ```
+   */
   float(defval: number | InputArgs<NumericInputOptions, number>, title?: string | InputArgs<NumericInputOptions, number>, opts?: NumericInputOptions): number {
     const a = inputArgs<number, NumericInputOptions>('float', defval, title, opts);
     return registerNumeric('float', a.defval, a.title, a.opts);
   },
+  /**
+   * Declares an on / off setting (a checkbox) and returns its value. Shown only in the settings by default.
+   * @param defval - Default value, or every argument by name (`{ defval, title... }`).
+   * @param title - Label in the settings, or the options with `title` in them. Default: none (id `input_bool`).
+   * @param opts - The common input options (`group`, `inline`, `tooltip`, `confirm`, `display`, `active`, `id`).
+   * @returns The current value: the user's value, else `defval`.
+   * @example
+   * ```js
+   * const showMa = input.bool(true, "Show MA");
+   * plot(ta.sma(close, 20), "MA", { display: showMa ? display.all : display.none });
+   * ```
+   */
   bool(defval: boolean | InputArgs<InputOptions, boolean>, title?: string | InputArgs<InputOptions, boolean>, opts?: InputOptions): boolean {
     const a = inputArgs<boolean, InputOptions>('bool', defval, title, opts);
     return registerInput<boolean>({ type: 'bool', defval: a.defval, title: a.title, ...common(a.opts) }, 'input_bool');
   },
+  /**
+   * Declares a text setting and returns its value; with `options`, a drop-down list of choices.
+   * @param defval - Default value (one of `options` when they are given), or every argument by name.
+   * @param title - Label in the settings, or the options with `title` in them. Default: none (id `input_string`).
+   * @param opts - `options` (a choice list) and the common input options.
+   * @returns The current value: the user's value, else `defval`.
+   * @example
+   * ```js
+   * const maType = input.string("EMA", "MA type", { options: ["SMA", "EMA"] });
+   * const ma = maType === "SMA" ? ta.sma(close, 20) : ta.ema(close, 20);
+   * ```
+   */
   string(defval: string | InputArgs<StringInputOptions, string>, title?: string | InputArgs<StringInputOptions, string>, opts?: StringInputOptions): string {
     const a = inputArgs<string, StringInputOptions>('string', defval, title, opts);
     return registerInput<string>({ type: 'string', defval: a.defval, title: a.title, options: a.opts.options, ...common(a.opts) }, 'input_string');
   },
-  /** Multi-line text (lines separated by a newline), e.g. a list a script parses (#184). */
+  /**
+   * Declares a multi-line text setting (lines separated by a newline) and returns its value, e.g. a list of levels
+   * the script parses. Shown only in the settings by default.
+   * @param defval - Default text, or every argument by name.
+   * @param title - Label in the settings, or the options with `title` in them. Default: none (id `input_text_area`).
+   * @param opts - The common input options.
+   * @returns The current text: the user's text, else `defval`.
+   * @example
+   * ```js
+   * const text = input.text_area("100\n105\n110", "Levels");
+   * for (const lvl of text.split("\n")) hline(Number(lvl), "Level " + lvl);
+   * ```
+   */
   text_area(defval: string | InputArgs<InputOptions, string>, title?: string | InputArgs<InputOptions, string>, opts?: InputOptions): string {
     const a = inputArgs<string, InputOptions>('text_area', defval, title, opts);
     return registerInput<string>({ type: 'text_area', defval: a.defval, title: a.title, ...common(a.opts) }, 'input_text_area');
   },
   /**
-   * Declares a colour input. As in PineScript, the default keeps an alpha of 2 decimals: an input default
-   * `color.new(c, 90)` has the alpha byte 26 (25 in the script). A value given by the host is not changed.
+   * Declares a colour setting (a colour picker) and returns its value. The default's transparency is kept to 2
+   * decimals (`color.new(c, 90)` gives the alpha byte 26); a value given by the host is used as it is. Shown only in
+   * the settings by default.
+   * @param defval - Default colour (`color.blue`, `"#2962FF"`, `color.new(...)`), or every argument by name.
+   * @param title - Label in the settings, or the options with `title` in them. Default: none (id `input_color`).
+   * @param opts - The common input options.
+   * @returns The current colour string: the user's colour, else `defval`.
+   * @example
+   * ```js
+   * const lineColor = input.color(color.teal, "Line colour");
+   * plot(ta.ema(close, 20), "EMA", { color: lineColor });
+   * ```
    */
   color(defval: string | InputArgs<InputOptions, string>, title?: string | InputArgs<InputOptions, string>, opts?: InputOptions): string {
     const a = inputArgs<string, InputOptions>('color', defval, title, opts);
     return registerInput<string>({ type: 'color', defval: inputColorDefault(a.defval), title: a.title, ...common(a.opts) }, 'input_color');
   },
-  /** Declares a source input and returns it as a Series. */
+  /**
+   * Declares a source setting (the price a calculation reads) and returns it as a Series. The choices are `open`,
+   * `high`, `low`, `close`, `volume`, `hl2`, `hlc3`, `ohlc4`, `hlcc4`, and the outputs of other scripts on the chart
+   * when the host allows it (an unknown source gives `close`).
+   * @param defval - Default source, by name (`"close"`) or as the built-in Series (`close`), or every argument by
+   *   name. Default: `"close"`.
+   * @param title - Label in the settings, or the options with `title` in them. Default: none (id `input_source`).
+   * @param opts - The common input options.
+   * @returns The chosen source as a Series.
+   * @example
+   * ```js
+   * const src = input.source(close, "Source");
+   * plot(ta.sma(src, 20), "SMA");
+   * ```
+   */
   source(defval: string | Series = 'close', title?: string | InputArgs<InputOptions, string | Series>, opts?: InputOptions): Series {
     const a = inputArgs<string | Series, InputOptions>('source', defval, title, opts);
     const name = registerInput<string>({ type: 'source', defval: sourceName(a.defval ?? 'close'), title: a.title, ...common(a.opts) }, 'input_source');
     return sourceSeries(name);
   },
-  /** Timeframe string ("60", "1D", "W"). As in PineScript, "" means the chart timeframe. */
+  /**
+   * Declares a timeframe setting (a timeframe picker) and returns its value, for `request.security()` or
+   * `timeframe.change()`.
+   * @param defval - Default timeframe: `"60"` (60 minutes), `"D"`, `"W"`, `"M"`...; `""` is the chart's timeframe.
+   *   Or every argument by name.
+   * @param title - Label in the settings, or the options with `title` in them. Default: none (id `input_timeframe`).
+   * @param opts - `options` (a choice list of timeframes) and the common input options.
+   * @returns The current timeframe string (`""`: the chart's timeframe).
+   * @example
+   * ```js
+   * const tf = input.timeframe("D", "Higher timeframe");
+   * const htfClose = request.security("", tf, () => close);
+   * ```
+   */
   timeframe(defval: string | InputArgs<StringInputOptions, string>, title?: string | InputArgs<StringInputOptions, string>, opts?: StringInputOptions): string {
     const a = inputArgs<string, StringInputOptions>('timeframe', defval, title, opts);
     return registerInput<string>({ type: 'timeframe', defval: a.defval, title: a.title, options: a.opts.options, ...common(a.opts) }, 'input_timeframe');
   },
-  /** Session string ("0930-1600", "0930-1600:23456"). */
+  /**
+   * Declares a trading-hours setting and returns its value, a session string for `time()` or `inSession()`.
+   * @param defval - Default session: `"HHMM-HHMM"`, optionally followed by `:` and the days (1 = Sunday ...
+   *   7 = Saturday), e.g. `"0930-1600"` or `"0930-1600:23456"`. Or every argument by name.
+   * @param title - Label in the settings, or the options with `title` in them. Default: none (id `input_session`).
+   * @param opts - `options` (a choice list of sessions) and the common input options.
+   * @returns The current session string.
+   * @example
+   * ```js
+   * const sess = input.session("0930-1600", "Session");
+   * bgcolor(color.when(na(time("", sess)).not(), color.new(color.blue, 90)));
+   * ```
+   */
   session(defval: string | InputArgs<StringInputOptions, string>, title?: string | InputArgs<StringInputOptions, string>, opts?: StringInputOptions): string {
     const a = inputArgs<string, StringInputOptions>('session', defval, title, opts);
     return registerInput<string>({ type: 'session', defval: a.defval, title: a.title, options: a.opts.options, ...common(a.opts) }, 'input_session');
   },
-  /** Ticker id ("NASDAQ:MSFT"), for `request.security` of another symbol (#180). */
+  /**
+   * Declares a symbol setting (a symbol search) and returns its value, a ticker id for `request.security()` of
+   * another symbol.
+   * @param defval - Default ticker id, `"EXCHANGE:TICKER"` (`"NASDAQ:MSFT"`), or every argument by name.
+   * @param title - Label in the settings, or the options with `title` in them. Default: none (id `input_symbol`).
+   * @param opts - `options` (a choice list of symbols) and the common input options.
+   * @returns The current ticker id.
+   * @example
+   * ```js
+   * const other = input.symbol("NASDAQ:MSFT", "Compare with");
+   * plot(request.security(other, "", () => close), "Other close");
+   * ```
+   */
   symbol(defval: string | InputArgs<StringInputOptions, string>, title?: string | InputArgs<StringInputOptions, string>, opts?: StringInputOptions): string {
     const a = inputArgs<string, StringInputOptions>('symbol', defval, title, opts);
     return registerInput<string>({ type: 'symbol', defval: a.defval, title: a.title, options: a.opts.options, ...common(a.opts) }, 'input_symbol');
   },
   /**
-   * PineScript `input.price`: a price level, `InputConfig.type` `'price'` (a number field; with `confirm`, a host can
-   * ask for it on the chart; an `inline` id shared with an `input.time` makes one point of both).
+   * Declares a price-level setting (a number field) and returns its value. With `confirm: true` the host can ask the
+   * user to pick it on the chart; an `inline` id shared with an `input.time()` makes one chart point of both.
+   * @param defval - Default price, or every argument by name.
+   * @param title - Label in the settings, or the options with `title` in them. Default: none (id `input_float`).
+   * @param opts - The common input options.
+   * @returns The current price: the user's value, else `defval`.
+   * @example
+   * ```js
+   * const level = input.price(100, "Level", { confirm: true });
+   * hline(level, "Level");
+   * ```
    */
   price(defval: number | InputArgs<InputOptions, number>, title?: string | InputArgs<InputOptions, number>, opts?: InputOptions): number {
     const a = inputArgs<number, InputOptions>('price', defval, title, opts);
     return registerNumeric('price', a.defval, a.title, a.opts, 'float');
   },
   /**
-   * A field of an enum made with `defineEnum()`: `input.enum(MaType.sma, "Average")`. The host lists the fields by
-   * title (`options`: only these fields) and stores the field name; the call returns the field.
+   * Declares a choice among the fields of an enum made with `defineEnum()` and returns the chosen field. The
+   * settings list the fields by title; the host stores the field's name.
+   * @param defval - Default field (`MaType.sma`), or every argument by name. It must be one of `options`.
+   * @param title - Label in the settings, or the options with `title` in them. Default: none (id `input_enum`).
+   * @param opts - `options` (only these fields of the enum) and the common input options.
+   * @returns The chosen field; compare it with `===`.
+   * @example
+   * ```js
+   * const MaType = defineEnum({ sma: "Simple", ema: "Exponential" });
+   * const maType = input.enum(MaType.sma, "Average");
+   * const ma = maType === MaType.ema ? ta.ema(close, 20) : ta.sma(close, 20);
+   * ```
    */
   enum<F extends EnumField>(defval: F | InputArgs<EnumInputOptions, F>, title?: string | InputArgs<EnumInputOptions, F>, opts?: EnumInputOptions): F {
     const a = inputArgs<F, EnumInputOptions>('enum', defval, title, opts);
@@ -1686,7 +1923,19 @@ export const input = strictNamespace('input', {
     );
     return (choices.find((f) => f.name === name) ?? a.defval) as F;
   },
-  /** Date and time as a UNIX time in milliseconds, e.g. `input.time(timestamp('2024-01-01'), 'Start')`. */
+  /**
+   * Declares a date-and-time setting and returns it as a UNIX time in milliseconds. With `confirm: true` the host
+   * can ask the user to pick it on the chart. Shown only in the settings by default.
+   * @param defval - Default time in ms, usually from `timestamp()`, or every argument by name.
+   * @param title - Label in the settings, or the options with `title` in them. Default: none (id `input_time`).
+   * @param opts - The common input options.
+   * @returns The current time in ms: the user's value, else `defval`.
+   * @example
+   * ```js
+   * const start = input.time(timestamp("2024-01-01"), "Start");
+   * bgcolor(color.when(time.gte(start), color.new(color.green, 90)));
+   * ```
+   */
   time(defval: number | InputArgs<InputOptions, number>, title?: string | InputArgs<InputOptions, number>, opts?: InputOptions): number {
     const a = inputArgs<number, InputOptions>('time', defval, title, opts);
     const v = registerInput<unknown>({ type: 'time', defval: a.defval, title: a.title, ...common(a.opts) }, 'input_time');
@@ -1696,19 +1945,96 @@ export const input = strictNamespace('input', {
 
 // ── OHLCV builtins ───────────────────────────────────────────────────────────
 
+/**
+ * Opening price of each bar, as a Series. In a bar loop, `c.open` is the value of the current bar.
+ * @example
+ * ```js
+ * const body = close.sub(open);
+ * plot(body, "Body", { style: plot.style_columns });
+ * ```
+ */
 export const open = Series.fromBars(ctxBars, 'open');
+/**
+ * Highest price of each bar, as a Series. In a bar loop, `c.high` is the value of the current bar.
+ * @example
+ * ```js
+ * plot(ta.highest(high, 20), "20-bar high");
+ * ```
+ */
 export const high = Series.fromBars(ctxBars, 'high');
+/**
+ * Lowest price of each bar, as a Series. In a bar loop, `c.low` is the value of the current bar.
+ * @example
+ * ```js
+ * plot(ta.lowest(low, 20), "20-bar low");
+ * ```
+ */
 export const low = Series.fromBars(ctxBars, 'low');
+/**
+ * Closing price of each bar, as a Series (on the forming bar, the latest price). The usual source of indicators.
+ * In a bar loop, `c.close` is the value of the current bar.
+ * @example
+ * ```js
+ * plot(ta.sma(close, 20), "SMA");
+ * ```
+ */
 export const close = Series.fromBars(ctxBars, 'close');
+/**
+ * Traded volume of each bar, as a Series (NaN when the data has no volume). In a bar loop, `c.volume`.
+ * @example
+ * ```js
+ * plot(volume, "Volume", { style: plot.style_columns });
+ * ```
+ */
 export const volume = Series.fromBars(ctxBars, 'volume');
+/**
+ * Median price of each bar, (high + low) / 2, as a Series.
+ * @example
+ * ```js
+ * plot(ta.sma(hl2, 10), "Median SMA");
+ * ```
+ */
 export const hl2 = new Series(ctxBars, (b) => (b.high + b.low) / 2);
+/**
+ * Typical price of each bar, (high + low + close) / 3, as a Series.
+ * @example
+ * ```js
+ * plot(ta.sma(hlc3, 20), "Typical SMA");
+ * ```
+ */
 export const hlc3 = new Series(ctxBars, (b) => (b.high + b.low + b.close) / 3);
+/**
+ * Average price of each bar, (open + high + low + close) / 4, as a Series.
+ * @example
+ * ```js
+ * plot(ohlc4, "OHLC average");
+ * ```
+ */
 export const ohlc4 = new Series(ctxBars, (b) => (b.open + b.high + b.low + b.close) / 4);
+/**
+ * Weighted close of each bar, (high + low + close + close) / 4, as a Series.
+ * @example
+ * ```js
+ * plot(ta.ema(hlcc4, 20), "Weighted close EMA");
+ * ```
+ */
 export const hlcc4 = new Series(ctxBars, (b) => (b.high + b.low + 2 * b.close) / 4);
-/** PineScript `bar_index`: the index of each bar (0 on the first). In a bar loop, `c.i` is the same number. */
+/**
+ * Index of each bar, as a Series: 0 on the oldest bar, then 1, 2... In a bar loop, `c.i` is the same number.
+ * @example
+ * ```js
+ * plotshape(bar_index.mod(10).eq(0), "Every 10 bars", { style: shape.circle });
+ * ```
+ */
 export const bar_index = new Series(ctxBars, (_b, i) => i);
 bar_index.fullHistory = true;
-/** PineScript `last_bar_index`: the index of the last bar, on every bar. In a bar loop, `c.n - 1`. */
+/**
+ * Index of the last bar of the chart, the same on every bar, as a Series. In a bar loop, `c.n - 1`.
+ * @example
+ * ```js
+ * bgcolor(color.when(bar_index.gte(last_bar_index.sub(9)), color.new(color.blue, 90)), { title: "Last 10 bars" });
+ * ```
+ */
 export const last_bar_index = new Series(ctxBars, (_b, _i, data) => {
   // the same value on every bar, changed by a new bar: not kept by an incremental run (#196), but the same in the
   // intrabar runs of a backtest (the chart's last bar, #206)
@@ -1778,6 +2104,12 @@ function editDistance(a: string, b: string): number {
 
 /** Names a tool reads to probe an object (promise, JSON, test matchers, module interop): never an error. */
 const PROBED_NAMES = new Set(['then', 'toJSON', 'asymmetricMatch', 'nodeType', 'tagName', 'inspect', 'default']);
+
+/**
+ * Compile-time check that a namespace's documented interface lists exactly the members of its implementation: a
+ * member added to one but not the other makes the call fail to type-check (the argument becomes `false`).
+ */
+function sameKeys<A, B>(_same: [Exclude<keyof A, keyof B>, Exclude<keyof B, keyof A>] extends [never, never] ? true : false): void {}
 
 /**
  * A namespace whose unknown members throw instead of being `undefined`: `ta.smaa(close, 5)` fails with
@@ -1957,10 +2289,14 @@ const steppedTa = {
       () => taSeries.stoch(source, highSource, lowSource, length)),
 };
 
+// The library's own `ta` object (bars-first functions) is not a script member.
+const { ta: _libraryTa, ...taFunctions } = taSeries;
+void _libraryTa;
+
 /** ta.* with the chart-implicit (bars-first) functions bound to the context,
- *  so scripts call them like PineScript: `ta.tr(true)`, `ta.atr(14)`. */
-export const ta = strictNamespace('ta', outsideBarLoops({
-  ...taSeries,
+ *  so scripts call them like `ta.tr(true)`, `ta.atr(14)`. Its members and their documentation: {@link TaNamespace}. */
+const taMembers = strictNamespace('ta', outsideBarLoops({
+  ...taFunctions,
   ...steppedTa,
   tr: (handleNa: boolean = false): Series =>
     stepped('tr', () => taStep.tr(handleNa), [high, low, close], (v, i) => [at(v, 0, i), at(v, 1, i), at(v, 2, i)], 1, () =>
@@ -2054,11 +2390,43 @@ export const ta = strictNamespace('ta', outsideBarLoops({
   iii: barsSeries(taSeries.iii),
   wad: barsSeries(taSeries.wad),
   wvad: barsSeries(taSeries.wvad),
+  zigzag: (deviation?: number, depth?: number, backstep?: number): [Series, Series, Series] =>
+    taSeries.zigzag(bars(), deviation, depth, backstep),
 }));
+/**
+ * Technical analysis: moving averages, oscillators, bands, crosses, pivots and volume indicators. Each function
+ * computes a whole Series in one call: call it before any `eachBar()` loop and read a bar's value with `c.get(x)`.
+ * @example
+ * ```js
+ * const fast = ta.ema(close, 12), slow = ta.ema(close, 26);
+ * plot(fast, "Fast"); plot(slow, "Slow");
+ * ```
+ */
+export const ta: TaNamespace = taMembers;
+sameKeys<typeof taMembers, TaNamespace>(true);
 
-/** PineScript `fixnan(source)`: each `na` value becomes the previous non-`na` value.
- *  Accepts a Series or a per-bar color array (`undefined` = `na`, as returned by `color.when`). */
+/**
+ * Fills the gaps of a Series: each na value (NaN) becomes the last value that was not na. Values before the first
+ * non-na value stay na; +/-Infinity is kept.
+ * @param source - The Series to fill.
+ * @returns A Series without gaps after its first value.
+ * @example
+ * ```js
+ * const pivot = fixnan(ta.pivothigh(5, 5));
+ * plot(pivot, "Last pivot high", { style: plot.style_stepline });
+ * ```
+ */
 export function fixnan(source: Series): Series;
+/**
+ * Fills the gaps of a per-bar colour array: each na entry (`undefined`) becomes the last colour that was not na.
+ * @param source - One colour per bar, as made by `color.when()`.
+ * @returns A colour array without gaps after its first colour.
+ * @example
+ * ```js
+ * const trendColor = fixnan(color.when(ta.crossover(close, ta.sma(close, 20)), color.green));
+ * barcolor(trendColor);
+ * ```
+ */
 export function fixnan(source: Array<string | undefined>): Array<string | undefined>;
 export function fixnan(source: Series | Array<string | undefined>): Series | Array<string | undefined> {
   if (source instanceof Series) return Series.fromArray(ctxBars, fixnanValues(source.toArray()));
@@ -2066,20 +2434,58 @@ export function fixnan(source: Series | Array<string | undefined>): Series | Arr
   return withPalette(fixnanValues(source), colorPalettes.get(source));
 }
 
-/** PineScript `na(x)`. On a Series: a Series of 1 / 0, 1 where the value is na (NaN or +/-Infinity, #187). On a
- *  single value (a number of a bar loop, a colour, a drawing): true when it is na. An empty text is na, as in
- *  PineScript (`na("")`, `na(syminfo.basecurrency)` of a stock). */
+/**
+ * Tells, bar by bar, whether a Series is na (NaN or +/-Infinity): a Series of 1 where it is, 0 elsewhere.
+ * @param x - The Series to test.
+ * @returns A Series of 1 / 0.
+ * @example
+ * ```js
+ * const ma = ta.sma(close, 50);
+ * bgcolor(color.when(na(ma), color.new(color.gray, 90)), { title: "Warming up" });
+ * ```
+ */
 export function na(x: Series): Series;
+/**
+ * Tells whether one value is na: NaN, +/-Infinity, `undefined` or `null` (a colour or a drawing), a deleted drawing,
+ * or an empty text. Use it on the numbers of a bar loop.
+ * @param x - The value to test.
+ * @returns true when the value is na.
+ * @example
+ * ```js
+ * const ma = ta.sma(close, 50);
+ * eachBar((c) => { if (!na(c.get(ma)) && c.close > c.get(ma)) label.new(c.i, c.high, "Above"); });
+ * ```
+ */
 export function na(x: unknown): boolean;
 export function na(x: unknown): Series | boolean {
   if (x instanceof Series) return Series.fromArray(ctxBars, x.toArray().map((v) => (isNA(v) ? 1 : 0)));
   return x === '' || isNA(x);
 }
 
-/** PineScript `nz(source, replacement)`; replacement defaults to 0. On a Series: each na value (NaN or +/-Infinity)
- *  becomes the replacement of the same bar, a number or a Series (#187). On single values: the value or the
- *  replacement. */
+/**
+ * Replaces the na values of a Series (NaN or +/-Infinity) with a replacement, bar by bar, e.g. to start a sum at 0.
+ * @param source - The Series to clean.
+ * @param replacement - The value for the na bars: a number, or a Series (its value on the same bar). Default: 0.
+ * @returns A Series without na values (unless the replacement is na).
+ * @example
+ * ```js
+ * const change = nz(close.sub(close.offset(1)));
+ * plot(change, "Change", { style: plot.style_columns });
+ * ```
+ */
 export function nz(source: Series, replacement?: number | Series): Series;
+/**
+ * Returns a value, or a replacement when it is na (NaN, +/-Infinity, `undefined`, `null`). Use it on the numbers of
+ * a bar loop.
+ * @param source - The value to check.
+ * @param replacement - The value returned when `source` is na. Default: 0.
+ * @returns `source`, or `replacement` when `source` is na.
+ * @example
+ * ```js
+ * const total = eachBar((c) => nz(c.prev()) + c.volume);
+ * plot(total, "Cumulative volume");
+ * ```
+ */
 export function nz<T>(source: T, replacement?: T): T;
 export function nz(source: unknown, replacement: unknown = 0): unknown {
   if (source instanceof Series) {
@@ -2160,8 +2566,7 @@ function fromGradient(
   );
 }
 
-/** color.* plus `when` — per-bar conditional colors for plot()/fill()/bgcolor()/barcolor(). */
-export const color = strictNamespace('color', {
+const colorMembers = strictNamespace('color', {
   ...colorCore,
   new: colorCore.new_color,
   from_gradient: fromGradient,
@@ -2177,47 +2582,88 @@ export const color = strictNamespace('color', {
     return colorCore.new_color(c, amount * 100);
   },
 });
+/**
+ * Colours: named colours (`color.red`, `color.teal`...), `color.new` for transparency, `color.rgb`, gradients, and
+ * `color.when` to pick a colour per bar for `plot()`, `fill()`, `bgcolor()` and `barcolor()`.
+ * @example
+ * ```js
+ * const up = close.gt(open);
+ * plot(close, "Close", { color: color.when(up, color.green, color.red) });
+ * bgcolor(color.new(color.blue, 90));
+ * ```
+ */
+export const color: ColorNamespace = colorMembers;
+sameKeys<typeof colorMembers, ColorNamespace>(true);
 
 // ── Drawing declarations ─────────────────────────────────────────────────────
 
+/** Options of {@link plot}. */
 export interface ScriptPlotOptions {
-  /** Shift in bars (PineScript `offset`): the value of bar i is drawn on bar i + offset (negative: to the left). */
+  /** Shift in bars: the value of bar i is drawn on bar i + offset (negative: to the left). Default: 0. */
   offset?: number;
-  /** Static color, or a per-bar color array from color.when(). */
+  /** One colour, or one colour per bar (`color.when()`, `undefined` = not drawn). Default: blue `#2962FF`. */
   color?: string | string[];
+  /** Line width in pixels. Default: 1. */
   linewidth?: number;
+  /** How the values are drawn: `plot.style_line`, `plot.style_histogram`, `plot.style_columns`... Default: `plot.style_line`. */
   style?: PlotConfig['style'];
-  /** Line style (PineScript `linestyle`); default solid. A constant or an input value, not per bar. */
+  /** Dash pattern of the line: `plot.linestyle_solid`, `plot.linestyle_dashed` or `plot.linestyle_dotted` (one for all bars). Default: solid. */
   linestyle?: PlotConfig['linestyle'];
+  /** Where the plot shows: `display.all`, `display.none` (hidden, still listed), `display.pane`, `display.status_line`, `display.data_window`. Default: `display.all`. */
   display?: PlotConfig['display'];
+  /** Base level the histogram bars start from (`plot.style_histogram`). Default: 0. */
   histbase?: number;
-  /** Draw on the main chart pane even when the script is not an overlay (PineScript `force_overlay`); default false. */
+  /** true: draw on the price pane even when the script has its own pane. Default: false. */
   force_overlay?: boolean;
-  /** False: not listed in the Style settings of the study (PineScript `editable`); default true. */
+  /** false: not listed in the style settings of the script. Default: true. */
   editable?: boolean;
 }
 
 /**
- * Titles of untitled outputs, as the PineScript compiler names them (reference metadata of a script whose outputs have
- * no title): the Style settings and the alert output lists show them.
+ * The titles an output gets when the script gives none (`plot` is "Plot", `hline` is "Level"...): the style settings
+ * and the alert lists show them.
  */
 export const DEFAULT_OUTPUT_TITLES = {
+  /** Title of a `plot()` without one. */
   plot: 'Plot',
+  /** Title of an `hline()` without one. */
   hline: 'Level',
+  /** Title of a `fill()` between two plots without one. */
   plotFill: 'Plots Background',
+  /** Title of a `fill()` between two hlines without one. */
   hlineFill: 'Hlines Background',
+  /** Title of a `plotshape()` without one. */
   shape: 'Shapes',
+  /** Title of a `plotchar()` without one. */
   char: 'Chars',
+  /** Title of a `plotarrow()` without one. */
   arrow: 'Arrows',
+  /** Title of a `bgcolor()` without one. */
   bgcolor: 'Background Color',
+  /** Title of a `barcolor()` without one. */
   barcolor: 'Bar Color',
+  /** Title of a `plotcandle()` without one. */
   candle: 'PlotCandle',
+  /** Title of a `plotbar()` without one. */
   bar: 'PlotBar',
 } as const;
 
 const PLOT_OPTION_KEYS = ['offset', 'color', 'linewidth', 'style', 'linestyle', 'display', 'histbase', 'force_overlay', 'editable'] as const;
 
-/** PineScript `plot()` — declares the plot and supplies its data in one call. A number plots the same value on every bar. */
+/**
+ * Draws a Series on the chart (a line by default, or a histogram, columns, area, circles...) and lists it in the
+ * legend and the settings. Bars whose value is na (NaN or +/-Infinity) are not drawn.
+ * @param source - The values to draw: a Series, or a number for the same value on every bar.
+ * @param title - Name of the plot in the legend, the settings and the alerts. Default: "Plot".
+ * @param options - Colour, width, style, line style, offset, display... Default: `{}` (a blue line).
+ * @returns A handle to pass to `fill()`.
+ * @example
+ * ```js
+ * const fast = plot(ta.ema(close, 12), "Fast", { color: color.teal, linewidth: 2 });
+ * const slow = plot(ta.ema(close, 26), "Slow", { color: color.orange });
+ * fill(fast, slow, color.new(color.gray, 85));
+ * ```
+ */
 function plotImpl(source: Series | number, title: string = DEFAULT_OUTPUT_TITLES.plot, options: ScriptPlotOptions = {}): PlotHandle {
   if (intrabarRun) return { id: '', kind: 'plot' }; // dropped: an intrabar run's outputs aren't read
   const c = collector();
@@ -2289,11 +2735,57 @@ function plotImpl(source: Series | number, title: string = DEFAULT_OUTPUT_TITLES
   return { id, kind: 'plot' };
 }
 
+/** The `plot()` function with its `plot.style_*` and `plot.linestyle_*` constants. */
+export interface PlotFunction {
+  /**
+   * Draws a Series on the chart (a line by default, or a histogram, columns, area, circles...) and lists it in the
+   * legend and the settings. Bars whose value is na (NaN or +/-Infinity) are not drawn.
+   * @param source - The values to draw: a Series, or a number for the same value on every bar.
+   * @param title - Name of the plot in the legend, the settings and the alerts. Default: "Plot".
+   * @param options - Colour, width, style, line style, offset, display... Default: `{}` (a blue line).
+   * @returns A handle to pass to `fill()`.
+   */
+  (source: Series | number, title?: string, options?: ScriptPlotOptions): PlotHandle;
+  /** Style: a line through every value; na values are bridged. */
+  readonly style_line: 'line';
+  /** Style: a line with a gap where the value is na. */
+  readonly style_linebr: 'linebr';
+  /** Style: steps (horizontal then vertical moves); na values are bridged. */
+  readonly style_stepline: 'stepline';
+  /** Style: steps with a gap where the value is na. */
+  readonly style_steplinebr: 'steplinebr';
+  /** Style: steps with a diamond on each change. */
+  readonly style_stepline_diamond: 'stepline_diamond';
+  /** Style: a thin bar from the base line (`histbase`, default 0) to each value. */
+  readonly style_histogram: 'histogram';
+  /** Style: a wide column from the base line to each value. */
+  readonly style_columns: 'columns';
+  /** Style: a line with the area down to the base line filled. */
+  readonly style_area: 'area';
+  /** Style: a filled area with a gap where the value is na. */
+  readonly style_areabr: 'areabr';
+  /** Style: a dot on each value. */
+  readonly style_circles: 'circles';
+  /** Style: a cross on each value. */
+  readonly style_cross: 'cross';
+  /** Line style: solid. */
+  readonly linestyle_solid: 'solid';
+  /** Line style: dotted. */
+  readonly linestyle_dotted: 'dotted';
+  /** Line style: dashed. */
+  readonly linestyle_dashed: 'dashed';
+}
+
 /**
- * PineScript `plot()`, with the `plot.style_*` and `plot.linestyle_*` constants:
- * `plot(src, 'Level', { style: plot.style_stepline, linestyle: plot.linestyle_dashed })`.
+ * Draws a Series on the chart and lists it in the legend and the settings; `plot.style_*` and `plot.linestyle_*`
+ * pick how it is drawn.
+ * @example
+ * ```js
+ * const fast = plot(ta.ema(close, 12), "Fast", { color: color.teal, linewidth: 2 });
+ * plot(ta.rsi(close, 14), "RSI", { style: plot.style_histogram });
+ * ```
  */
-export const plot = Object.assign(plotImpl, {
+export const plot: PlotFunction = Object.assign(plotImpl, {
   style_line: 'line',
   style_linebr: 'linebr',
   style_stepline: 'stepline',
@@ -2311,15 +2803,23 @@ export const plot = Object.assign(plotImpl, {
 } as const);
 
 export interface ScriptHLineOptions {
+  /** Colour of the line. Default: the host's (grey). */
   color?: string;
-  /** Line style; default dashed (PineScript). */
+  /** Line style: `hline.style_solid`, `hline.style_dotted` or `hline.style_dashed`. Default: dashed. */
   linestyle?: HLineConfig['linestyle'];
+  /** Width of the line in pixels. Default: 1. */
   linewidth?: number;
-  /** False: not listed in the Style settings of the study (PineScript `editable`); default true. */
+  /** false: not listed in the style settings of the script. Default: true. */
   editable?: boolean;
 }
 
-/** PineScript `hline()` — a static horizontal level. Default line style: dashed (PineScript). */
+/**
+ * Draws a horizontal line at a fixed price (a level such as 70 / 30 on an oscillator).
+ * @param price - Price of the line.
+ * @param title - Name of the line in the settings. Default: "Level".
+ * @param options - Colour, line style and width. Default: `{}` (a dashed line).
+ * @returns A handle to pass to `fill()`.
+ */
 function hlineImpl(price: number, title: string = DEFAULT_OUTPUT_TITLES.hline, options: ScriptHLineOptions = {}): PlotHandle {
   const c = collector();
   checkOptions('hline', options, ['color', 'linestyle', 'linewidth', 'editable']);
@@ -2336,18 +2836,45 @@ function hlineImpl(price: number, title: string = DEFAULT_OUTPUT_TITLES.hline, o
   return { id, kind: 'hline' };
 }
 
-/** PineScript `hline()`, with the `hline.style_*` constants: `hline(0, 'Zero', { linestyle: hline.style_dotted })`. */
-export const hline = Object.assign(hlineImpl, {
+/** The `hline()` function with its `hline.style_*` constants. */
+export interface HlineFunction {
+  /**
+   * Draws a horizontal line at a fixed price (a level such as 70 / 30 on an oscillator).
+   * @param price - Price of the line.
+   * @param title - Name of the line in the settings. Default: "Level".
+   * @param options - Colour, line style and width. Default: `{}` (a dashed line).
+   * @returns A handle to pass to `fill()`.
+   */
+  (price: number, title?: string, options?: ScriptHLineOptions): PlotHandle;
+  /** Line style: solid. */
+  readonly style_solid: 'solid';
+  /** Line style: dotted. */
+  readonly style_dotted: 'dotted';
+  /** Line style: dashed (the default). */
+  readonly style_dashed: 'dashed';
+}
+
+/**
+ * Draws a horizontal line at a fixed price; `hline.style_*` picks its line style.
+ * @example
+ * ```js
+ * const top = hline(70, "Overbought", { color: color.red });
+ * const bottom = hline(30, "Oversold", { linestyle: hline.style_dotted });
+ * fill(top, bottom, color.new(color.purple, 90));
+ * ```
+ */
+export const hline: HlineFunction = Object.assign(hlineImpl, {
   style_solid: 'solid',
   style_dotted: 'dotted',
   style_dashed: 'dashed',
 } as const);
 
 export interface ScriptFillOptions {
-  /** Static color, or a per-bar color array from color.when(). */
+  /** Fill colour: one colour, or one per bar from `color.when()`. */
   color?: string | string[];
+  /** Name of the fill in the settings. Default: "Plots Background" / "Hlines Background". */
   title?: string;
-  /** False: not listed in the Style settings of the study (PineScript `editable`); default true. */
+  /** false: not listed in the style settings of the script. Default: true. */
   editable?: boolean;
 }
 
@@ -2373,16 +2900,51 @@ function sameColor(colors: Array<string | null>): string | undefined {
 }
 
 /**
- * PineScript `fill()`, with the three PineScript overloads (positional arguments), for two plots or two hlines:
- * - `fill(p1, p2, color?, title?, ...)`
- * - `fill(p1, p2, top_value, bottom_value, top_color, bottom_color, title?, ...)`: gradient fill; values and colours
- *   can change per bar (a Series / a color.when() array)
- * - `fill(p1, p2, { color, title })`: options object (oakscriptjs form, kept for existing scripts)
- * `editable = false` keeps the fill out of the Style settings; `show_last`, `fillgaps` and `display` are accepted
- * and not used. Every fill has an id in `fillConfig` (the fills between plots also list it on their data).
+ * Colours the space between two plots or two hlines, with an options object.
+ * @param a - First plot or hline (the handle `plot()` / `hline()` returned).
+ * @param b - Second plot or hline, of the same kind as `a`.
+ * @param options - Colour (one, or one per bar from `color.when()`), title, editable. Default: `{}`.
+ * @example
+ * ```js
+ * const upper = plot(ta.sma(high, 20), "Upper");
+ * const lower = plot(ta.sma(low, 20), "Lower");
+ * fill(upper, lower, { color: color.new(color.blue, 85), title: "Channel" });
+ * ```
  */
 export function fill(a: PlotHandle, b: PlotHandle, options?: ScriptFillOptions): void;
+/**
+ * Colours the space between two plots or two hlines with one colour (or one per bar).
+ * @param a - First plot or hline (the handle `plot()` / `hline()` returned).
+ * @param b - Second plot or hline, of the same kind as `a`.
+ * @param color - Fill colour, or one per bar from `color.when()`; na (null) leaves a bar unfilled.
+ * @param title - Name of the fill in the settings. Default: "Plots Background" / "Hlines Background".
+ * @param rest - `editable` (false keeps it out of the settings); `show_last`, `fillgaps` and `display` are accepted
+ *   and not used.
+ * @example
+ * ```js
+ * const top = hline(70), bottom = hline(30);
+ * fill(top, bottom, color.new(color.purple, 90), "Zone");
+ * ```
+ */
 export function fill(a: PlotHandle, b: PlotHandle, color: ScriptFillColor, title?: string, ...rest: unknown[]): void;
+/**
+ * Colours the space between two plots with a gradient: `top_color` at `top_value`, `bottom_color` at
+ * `bottom_value`; the values and colours may change from bar to bar.
+ * @param a - First plot (the handle `plot()` returned).
+ * @param b - Second plot.
+ * @param top_value - Price of the top colour: a number or a Series.
+ * @param bottom_value - Price of the bottom colour: a number or a Series.
+ * @param top_color - Colour at the top, or one per bar.
+ * @param bottom_color - Colour at the bottom, or one per bar.
+ * @param title - Name of the fill in the settings. Default: "Plots Background".
+ * @param rest - `editable` (false keeps it out of the settings); other arguments are accepted and not used.
+ * @example
+ * ```js
+ * const basis = ta.sma(close, 20);
+ * const p = plot(close), q = plot(basis);
+ * fill(p, q, high, basis, color.green, color.new(color.green, 100));
+ * ```
+ */
 export function fill(
   a: PlotHandle,
   b: PlotHandle,
@@ -2587,31 +3149,56 @@ function emitMarkers(
   }
 }
 
-/** PineScript `plotshape()` — a marker on each bar where the condition holds. */
 const SHAPE_OPTION_KEYS = ['style', 'location', 'color', 'text', 'textcolor', 'size', 'offset', 'tooltip', 'force_overlay', 'editable'] as const;
 
+/**
+ * Draws a shape (triangle, arrow, circle, label...) on each bar where the condition is true: buy and sell signals.
+ * @param condition - Series that is true (non-zero) on the bars that get a shape. With `location.absolute`, its
+ *   value is the price of the shape.
+ * @param title - Name of the shapes in the settings and the alerts. Default: "Shapes".
+ * @param options - Shape (`shape.*`), place (`location.*`), colour, text, size (`size.*`), offset... Default: `{}`
+ *   (a cross above the bar).
+ * @example
+ * ```js
+ * const up = ta.crossover(ta.ema(close, 9), ta.ema(close, 21));
+ * plotshape(up, "Buy", { style: shape.triangleup, location: location.belowbar, color: color.green });
+ * ```
+ */
 export function plotshape(condition: Series, title?: string, options: PlotShapeOptions = {}): void {
   checkOptions('plotshape', options, SHAPE_OPTION_KEYS, ['color', 'textcolor']);
   emitMarkers('shape', condition, title, options);
 }
 
-/** PineScript `plotchar()` — a character marker on each bar where the condition holds. */
+/**
+ * Draws a character (a letter, an emoji...) on each bar where the condition is true.
+ * @param condition - Series that is true (non-zero) on the bars that get the character. With `location.absolute`,
+ *   its value is the price of the character.
+ * @param title - Name of the characters in the settings and the alerts. Default: "Chars".
+ * @param options - Character (`char`), place (`location.*`), colour, text, size (`size.*`), offset... Default: `{}`
+ *   (a star above the bar).
+ * @example
+ * ```js
+ * const gapUp = open.gt(high.offset(1));
+ * plotchar(gapUp, "Gap up", { char: "▲", location: location.abovebar, color: color.teal });
+ * ```
+ */
 export function plotchar(condition: Series, title?: string, options: PlotCharOptions = {}): void {
   checkOptions('plotchar', options, [...SHAPE_OPTION_KEYS.filter((k) => k !== 'style'), 'char'], ['color', 'textcolor']);
   emitMarkers('char', condition, title, options);
 }
 
 export interface PlotArrowOptions {
-  /** Color of the up arrows: a color or a per-bar array (default #00FF00, PineScript). */
+  /** Colour of the up arrows: one colour or one per bar. Default: #00FF00. */
   colorup?: string | Array<string | undefined>;
-  /** Color of the down arrows: a color or a per-bar array (default #FF0000, PineScript). */
+  /** Colour of the down arrows: one colour or one per bar. Default: #FF0000. */
   colordown?: string | Array<string | undefined>;
-  /** Display offset in bars (arrow shown at bar i + offset). */
+  /** Moves the arrows by this many bars (the arrow of bar i is drawn on bar i + offset). Default: 0. */
   offset?: number;
-  /** Minimal arrow height in pixels (default 5). */
+  /** Height of the smallest arrow, in pixels. Default: 5. */
   minheight?: number;
-  /** Maximal arrow height in pixels (default 100). */
+  /** Height of the largest arrow, in pixels. Default: 100. */
   maxheight?: number;
+  /** Where the arrows are shown: `display.all`, `display.none`... Default: everywhere. */
   display?: ArrowConfig['display'];
   /** Draw on the main chart pane even when the script is not an overlay (PineScript `force_overlay`); default false. */
   force_overlay?: boolean;
@@ -2620,9 +3207,16 @@ export interface PlotArrowOptions {
 }
 
 /**
- * PineScript `plotarrow()` — an up arrow below the bar for a positive value, a down arrow above the bar for a
- * negative value, nothing for 0 / na. The arrows go to `result.arrows` (value and color per bar), the declaration to
- * `arrowConfig`; the renderer scales the height with the absolute value between minheight and maxheight.
+ * Draws an up arrow below the bar where the value is positive and a down arrow above it where it is negative;
+ * nothing for 0 or na. The larger the value, the longer the arrow (between `minheight` and `maxheight`).
+ * @param series - Series whose sign gives the arrow's direction and whose size gives its length.
+ * @param title - Name of the arrows in the settings and the alerts. Default: "Arrows".
+ * @param options - Colours, heights, offset, display. Default: `{}` (green up, red down).
+ * @example
+ * ```js
+ * const change = close.sub(close.offset(1));
+ * plotarrow(change, "Change", { colorup: color.teal, colordown: color.orange });
+ * ```
  */
 export function plotarrow(series: Series, title?: string, options: PlotArrowOptions = {}): void {
   if (intrabarRun) return; // dropped: an intrabar run's outputs aren't read
@@ -2697,8 +3291,15 @@ function emitBarColors(
 }
 
 /**
- * PineScript `bgcolor()` — per-bar background color. `force_overlay: true` colors the main chart pane even when the
- * script is not an overlay.
+ * Colours the background of the script's pane behind each bar.
+ * @param colors - One colour for every bar, or one per bar from `color.when()` (no colour on an na entry).
+ * @param options - `offset` (bars to move the colours by), `title` (default "Background Color"), `force_overlay`
+ *   (true: colour the price chart's pane), `editable`. Default: `{}`.
+ * @example
+ * ```js
+ * const rsi = ta.rsi(close, 14);
+ * bgcolor(color.when(rsi.gt(70), color.new(color.red, 85)));
+ * ```
  */
 export function bgcolor(
   colors: string | Array<string | undefined>,
@@ -2709,7 +3310,16 @@ export function bgcolor(
   emitBarColors('bgcolor', colors, options);
 }
 
-/** PineScript `barcolor()` — per-bar candle color override. */
+/**
+ * Colours the chart's candles or bars, replacing their usual colours.
+ * @param colors - One colour for every bar, or one per bar from `color.when()` (usual colour on an na entry).
+ * @param options - `title` (default "Bar Color") and `editable`. Default: `{}`.
+ * @example
+ * ```js
+ * const trendUp = close.gt(ta.sma(close, 50));
+ * barcolor(color.when(trendUp, color.green, color.red));
+ * ```
+ */
 export function barcolor(
   colors: string | Array<string | undefined>,
   options: { title?: string; editable?: boolean } = {}
@@ -2723,12 +3333,13 @@ export function barcolor(
 export type ScriptCandleColor = string | Array<string | null | undefined>;
 
 export interface PlotCandleOptions {
-  /** Body colour: a colour or a per-bar array (color.when); an na entry gives a transparent body */
+  /** Body colour: one colour or one per bar (`color.when()`); an na entry gives a see-through body. Default: #2962FF. */
   color?: ScriptCandleColor;
-  /** Wick colour: a colour or a per-bar array */
+  /** Wick colour: one colour or one per bar. Default: #737375. */
   wickcolor?: ScriptCandleColor;
-  /** Border colour: a colour or a per-bar array */
+  /** Border colour: one colour or one per bar. Default: #000000. */
   bordercolor?: ScriptCandleColor;
+  /** Where the candles are shown: `display.all`, `display.none`... Default: everywhere. */
   display?: CandleConfig['display'];
   /** Draw on the main chart pane even when the script is not an overlay (PineScript `force_overlay`); default false. */
   force_overlay?: boolean;
@@ -2737,8 +3348,9 @@ export interface PlotCandleOptions {
 }
 
 export interface PlotBarOptions {
-  /** Bar colour: a colour or a per-bar array (color.when); an na entry gives a transparent bar */
+  /** Bar colour: one colour or one per bar (`color.when()`); an na entry gives a see-through bar. Default: #2962FF. */
   color?: ScriptCandleColor;
+  /** Where the bars are shown: `display.all`, `display.none`... Default: everywhere. */
   display?: CandleConfig['display'];
   /** Draw on the main chart pane even when the script is not an overlay (PineScript `force_overlay`); default false. */
   force_overlay?: boolean;
@@ -2780,7 +3392,14 @@ const staticColor = (col: ScriptCandleColor | undefined): string | undefined => 
  * Colours of a plotcandle / plotbar argument left out, as the PineScript compiler declares them and the chart draws
  * them (reference: body / bar #2962FF, wick #737375, border #000000; the wick and border do not follow the body).
  */
-export const DEFAULT_CANDLE_COLORS = { color: '#2962FF', wickColor: '#737375', borderColor: '#000000' } as const;
+export const DEFAULT_CANDLE_COLORS = {
+  /** Body colour (and the colour of `plotbar()` bars). */
+  color: '#2962FF',
+  /** Wick colour. */
+  wickColor: '#737375',
+  /** Border colour. */
+  borderColor: '#000000',
+} as const;
 
 /** The palettes of the per-bar colour arguments of a plotcandle / plotbar that have one. */
 function candlePalettes(cols: { color?: ScriptCandleColor; wickColor?: ScriptCandleColor; borderColor?: ScriptCandleColor }): { palettes?: CandleConfig['palettes'] } {
@@ -2796,8 +3415,19 @@ function candlePalettes(cols: { color?: ScriptCandleColor; wickColor?: ScriptCan
 const orDefault = (col: ScriptCandleColor | undefined, fallback: string): ScriptCandleColor => (col === undefined ? fallback : col);
 
 /**
- * PineScript `plotcandle(open, high, low, close, title?, { color, wickcolor, bordercolor, display, force_overlay })`:
- * candles in `result.plotCandles[id]`, the declaration in `candleConfig`. A bar with an na value has no candle.
+ * Draws candles from four Series (for example the candles of another symbol, or smoothed prices). A bar where one of
+ * the four values is na has no candle.
+ * @param open - Open of each candle.
+ * @param high - High of each candle.
+ * @param low - Low of each candle.
+ * @param close - Close of each candle.
+ * @param title - Name of the candles in the settings. Default: "PlotCandle".
+ * @param options - Body, wick and border colours, display, force_overlay, editable. Default: `{}`.
+ * @example
+ * ```js
+ * const o = ta.ema(open, 5), h = ta.ema(high, 5), l = ta.ema(low, 5), c = ta.ema(close, 5);
+ * plotcandle(o, h, l, c, "Smoothed", { color: color.when(c.gt(o), color.teal, color.red) });
+ * ```
  */
 export function plotcandle(
   open: Series,
@@ -2842,8 +3472,17 @@ export function plotcandle(
 }
 
 /**
- * PineScript `plotbar(open, high, low, close, title?, { color, display, force_overlay })`: OHLC bars in
- * `result.plotBars[id]`, the declaration in `candleConfig`. A bar with an na value is not drawn.
+ * Draws open-high-low-close bars from four Series. A bar where one of the four values is na is not drawn.
+ * @param open - Open of each bar.
+ * @param high - High of each bar.
+ * @param low - Low of each bar.
+ * @param close - Close of each bar.
+ * @param title - Name of the bars in the settings. Default: "PlotBar".
+ * @param options - Colour, display, force_overlay, editable. Default: `{}`.
+ * @example
+ * ```js
+ * plotbar(open, high, low, close, "Bars", { color: color.when(close.gt(open), color.green, color.red) });
+ * ```
  */
 export function plotbar(
   open: Series,
@@ -2953,6 +3592,20 @@ function outerWritesOf(fn: (...args: never[]) => unknown): string[] {
   return found;
 }
 
+/**
+ * Runs a function on every bar, oldest first, for logic that needs the bar's values one at a time (state, ifs,
+ * loops). The function reads the bar through `c` (`c.close`, `c.get(series)`, `c.get(series, 1)` for one bar back)
+ * and returns the bar's value of the Series that `eachBar` gives back (na when it returns nothing).
+ * @param fn - Called once per bar with the bar's context; returns a number (or true / false) for that bar.
+ * @returns Series of the values the function returned.
+ * @example
+ * ```js
+ * const fast = ta.sma(close, 10);
+ * let count = 0;
+ * const streak = eachBar((c) => (count = c.get(close) > c.get(fast) ? count + 1 : 0));
+ * plot(streak, "Bars above");
+ * ```
+ */
 export function eachBar(fn: (c: BarContext) => number | boolean | void): Series {
   return runBlock(fn);
 }
@@ -3433,10 +4086,12 @@ for (const name of [...STRATEGY_NUMBER_VARIABLES, ...STRATEGY_TEXT_VARIABLES]) {
  * });
  * ```
  */
-export const strategy = Object.defineProperties(
+export const strategy: StrategyNamespace = Object.defineProperties(
   Object.assign((title: string, options?: StrategyOptions) => declareStrategy(title, options), strategyMembers),
   variableGetters
 ) as StrategyApi;
+sameKeys<StrategyApi, StrategyNamespace>(true);
+sameKeys<StrategyApi['risk'], StrategyNamespace['risk']>(true);
 
 /** Types of chart PineScript tells apart (`chart.is_*`); every other type is 'standard'. */
 export type ChartType = 'standard' | 'heikinashi' | 'renko' | 'kagi' | 'linebreak' | 'pnf' | 'range';
@@ -3508,6 +4163,8 @@ export interface ChartContext {
   ticker?: string;
   /** The chart's own symbol (PineScript `syminfo.main_tickerid`, the same inside `request.security`); default `tickerid` */
   mainTickerid?: string;
+  /** The chart's own timeframe (`timeframe.main_period`, the same inside `request.security`); default `timeframe` */
+  mainTimeframe?: string;
   /** Two-letter code of the country the symbol trades in (PineScript `syminfo.country`): "US", "IN" */
   country?: string | null;
   /** Contract a continuous future stands for (PineScript `syminfo.current_contract`): "ESZ2026" for CME_MINI:ES1! */
@@ -3742,13 +4399,14 @@ function exchangeTimezone(): string {
  * PineScript `timeframe.*`: the chart timeframe variables (from the chart context), and
  * `in_seconds(timeframe?)`, `from_seconds(seconds)`.
  */
-export const timeframe = {
+export const timeframe: TimeframeNamespace = {
   ...timeframeCore,
   get period(): string {
     return chartTimeframe().period;
   },
   get main_period(): string {
-    return chartTimeframe().period;
+    const main = chartCtx.mainTimeframe;
+    return main ? timeframeCore.info(main).period : chartTimeframe().period;
   },
   get multiplier(): number {
     return chartTimeframe().multiplier;
@@ -3907,7 +4565,7 @@ function symbolScale(): [number, number] {
  * PineScript `syminfo.*`, from the chart context (inside `request.security`, the requested symbol's). A field the
  * symbol has none of is na ("" for a text); a field the host did not give throws.
  */
-export const syminfo = {
+export const syminfo: SyminfoNamespace = {
   get mintick(): number {
     return symbolProperty('mintick');
   },
@@ -4037,7 +4695,17 @@ export const syminfo = {
 
 /** A calendar function: `(time, timezone?)` on a UNIX time or on a Series of times. */
 interface CalendarFunction {
+  /**
+   * @param time - A time in UNIX milliseconds.
+   * @param timezone - Time zone to read the time in: "America/New_York", "UTC+2"... Default: the exchange's.
+   * @returns The calendar field of that time.
+   */
   (time: number, timezone?: string): number;
+  /**
+   * @param time - A Series of times in UNIX milliseconds, e.g. `time`.
+   * @param timezone - Time zone to read the times in: "America/New_York", "UTC+2"... Default: the exchange's.
+   * @returns Series of the calendar field of each time.
+   */
   (time: Series, timezone?: string): Series;
 }
 
@@ -4048,29 +4716,103 @@ function calendar(fn: (time: number, timezone: string) => number): CalendarFunct
   }) as CalendarFunction;
 }
 
-/** PineScript `year(time, timezone?)`; the default time zone is the exchange time zone. */
-export const year = calendar(timeCore.year);
-/** PineScript `month(time, timezone?)`; the default time zone is the exchange time zone. */
-export const month = calendar(timeCore.month);
-/** PineScript `weekofyear(time, timezone?)`; the default time zone is the exchange time zone. */
-export const weekofyear = calendar(timeCore.weekofyear);
-/** PineScript `dayofmonth(time, timezone?)`; the default time zone is the exchange time zone. */
-export const dayofmonth = calendar(timeCore.dayofmonth);
-/** PineScript `dayofweek(time, timezone?)`; the default time zone is the exchange time zone. */
-/** `dayofweek(time, timezone?)`, with the PineScript constants `dayofweek.sunday` (1) ... `dayofweek.saturday` (7). */
-export const dayofweek = Object.assign(calendar(timeCore.dayofweek), pineConstants.daysOfWeek);
-/** PineScript `hour(time, timezone?)`; the default time zone is the exchange time zone. */
-export const hour = calendar(timeCore.hour);
-/** PineScript `minute(time, timezone?)`; the default time zone is the exchange time zone. */
-export const minute = calendar(timeCore.minute);
-/** PineScript `second(time, timezone?)`; the default time zone is the exchange time zone. */
-export const second = calendar(timeCore.second);
+/**
+ * The year of a time (2025...). Works on one time or on a Series of times (`year(time)` gives the value of each bar).
+ * @example
+ * ```js
+ * const newYear = year(time).neq(year(time).offset(1));
+ * bgcolor(color.when(newYear, color.new(color.blue, 80)));
+ * ```
+ */
+export const year: CalendarFunction = calendar(timeCore.year);
+/**
+ * The month of a time, 1 (January) to 12. Works on one time or on a Series of times (`month(time)` gives the value of each bar).
+ * @example
+ * ```js
+ * const january = month(time).eq(1);
+ * bgcolor(color.when(january, color.new(color.teal, 85)));
+ * ```
+ */
+export const month: CalendarFunction = calendar(timeCore.month);
+/**
+ * The week of the year of a time, 1 to 53. Works on one time or on a Series of times (`weekofyear(time)` gives the value of each bar).
+ * @example
+ * ```js
+ * plot(weekofyear(time), "Week");
+ * ```
+ */
+export const weekofyear: CalendarFunction = calendar(timeCore.weekofyear);
+/**
+ * The day of the month of a time, 1 to 31. Works on one time or on a Series of times (`dayofmonth(time)` gives the value of each bar).
+ * @example
+ * ```js
+ * plot(dayofmonth(time, "UTC"), "Day of month");
+ * ```
+ */
+export const dayofmonth: CalendarFunction = calendar(timeCore.dayofmonth);
+/**
+ * The day of the week of a time, 1 (Sunday) to 7 (Saturday), on one time or a Series of times; compare it with the
+ * `dayofweek.monday`... constants.
+ * @example
+ * ```js
+ * const monday = dayofweek(time).eq(dayofweek.monday);
+ * bgcolor(color.when(monday, color.new(color.gray, 90)));
+ * ```
+ */
+export const dayofweek: CalendarFunction & typeof pineConstants.daysOfWeek = Object.assign(calendar(timeCore.dayofweek), pineConstants.daysOfWeek);
+/**
+ * The hour of a time, 0 to 23. Works on one time or on a Series of times (`hour(time)` gives the value of each bar).
+ * @example
+ * ```js
+ * const morning = hour(time).lt(12);
+ * bgcolor(color.when(morning, color.new(color.orange, 90)));
+ * ```
+ */
+export const hour: CalendarFunction = calendar(timeCore.hour);
+/**
+ * The minute of a time, 0 to 59. Works on one time or on a Series of times (`minute(time)` gives the value of each bar).
+ * @example
+ * ```js
+ * plot(minute(time), "Minute");
+ * ```
+ */
+export const minute: CalendarFunction = calendar(timeCore.minute);
+/**
+ * The second of a time, 0 to 59. Works on one time or on a Series of times (`second(time)` gives the value of each bar).
+ * @example
+ * ```js
+ * plot(second(time), "Second");
+ * ```
+ */
+export const second: CalendarFunction = calendar(timeCore.second);
 
 /**
- * PineScript `timestamp`: date string (GMT+0 by default), `(timezone, year, month, day, ...)`, or
- * `(year, month, day, ...)` in the exchange time zone.
+ * The UNIX time (milliseconds) of a date written as text.
+ * @param dateString - A date such as "2024-03-15", "2024-03-15T09:30" or "15 Mar 2024 09:30 GMT+1"; without a time
+ *   zone it is UTC.
+ * @returns The time in UNIX milliseconds.
+ * @example
+ * ```js
+ * const start = timestamp("2024-01-01");
+ * bgcolor(color.when(time.gte(start), color.new(color.green, 92)));
+ * ```
  */
 export function timestamp(dateString: string): number;
+/**
+ * The UNIX time (milliseconds) of a date and time in a time zone.
+ * @param timezone - Time zone: "America/New_York", "UTC+2"...
+ * @param year - Year, e.g. 2024.
+ * @param month - Month, 1 to 12.
+ * @param day - Day of the month, 1 to 31.
+ * @param hour - Hour, 0 to 23. Default: 0.
+ * @param minute - Minute. Default: 0.
+ * @param second - Second. Default: 0.
+ * @returns The time in UNIX milliseconds.
+ * @example
+ * ```js
+ * const open = timestamp("America/New_York", 2024, 3, 15, 9, 30);
+ * ```
+ */
 export function timestamp(
   timezone: string,
   year: number,
@@ -4080,6 +4822,21 @@ export function timestamp(
   minute?: number,
   second?: number
 ): number;
+/**
+ * The UNIX time (milliseconds) of a date and time in the exchange's time zone.
+ * @param year - Year, e.g. 2024.
+ * @param month - Month, 1 to 12.
+ * @param day - Day of the month, 1 to 31.
+ * @param hour - Hour, 0 to 23. Default: 0.
+ * @param minute - Minute. Default: 0.
+ * @param second - Second. Default: 0.
+ * @returns The time in UNIX milliseconds.
+ * @example
+ * ```js
+ * const from = timestamp(2024, 1, 1);
+ * plotshape(time.eq(from), "Start");
+ * ```
+ */
 export function timestamp(year: number, month: number, day: number, hour?: number, minute?: number, second?: number): number;
 export function timestamp(first: string | number, ...rest: Array<number | undefined>): number {
   if (typeof first === 'number') {
@@ -4091,25 +4848,44 @@ export function timestamp(first: string | number, ...rest: Array<number | undefi
   return timeCore.timestamp(first, y, m, d, h, mi, s);
 }
 
-/** Session test of PineScript `time(timeframe, session, timezone)`; the default time zone is the exchange time zone. */
+/**
+ * Whether a time is inside a session (trading hours).
+ * @param time - A time in UNIX milliseconds, e.g. `c.time` in `eachBar()`.
+ * @param session - Session hours and days: "0930-1600", "0930-1600:23456" (Monday to Friday), "1800-0500" (overnight).
+ * @param timezone - Time zone of the session hours. Default: the exchange's.
+ * @returns true when the time is in the session.
+ * @example
+ * ```js
+ * const regular = eachBar((c) => inSession(c.time, "0930-1600"));
+ * bgcolor(color.when(regular, color.new(color.blue, 92)));
+ * ```
+ */
 export function inSession(time: number, session: string, timezone?: string): boolean {
   return timeCore.inSession(time, session, timezone ?? exchangeTimezone());
 }
 
-/** PineScript `str.*`; `format_time` and the dates of `format` use the exchange time zone by default. */
-export const str = strictNamespace('str', {
+/**
+ * Text functions: `str.tostring` (a number as text), `str.format` (a pattern with values), `str.format_time` (a date),
+ * search, replace, split, case... `str.format_time` and the dates of `str.format` use the exchange's time zone by
+ * default.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   if (barstate.islast) log.info(str.format("Close {0} at {1}", c.get(close), str.format_time(c.get(time), "HH:mm")));
+ * });
+ * ```
+ */
+export const str: typeof strCore = strictNamespace('str', {
   ...strCore,
   // format.mintick uses the chart symbol's tick and price scale (syminfo.mintick, syminfo.pricescale)
   tostring: ((value: unknown, format?: string, mintick?: number, pricescale?: number) =>
     format === 'mintick' && mintick === undefined
       ? strCore.tostring(value as never, format, syminfo.mintick, pricescale ?? syminfo.pricescale)
       : strCore.tostring(value as never, format, mintick, pricescale)) as typeof strCore.tostring,
-  format_time(time: number, format: string = "yyyy-MM-dd'T'HH:mm:ssZ", timezone?: string): string {
-    return strCore.format_time(time, format, timezone ?? exchangeTimezone());
-  },
-  format(pattern: string, ...args: unknown[]): string {
-    return formatMessage(pattern, args, exchangeTimezone);
-  },
+  // the exchange time zone by default; the documentation is the library function's
+  format_time: ((time: number, format: string = "yyyy-MM-dd'T'HH:mm:ssZ", timezone?: string): string =>
+    strCore.format_time(time, format, timezone ?? exchangeTimezone())) as typeof strCore.format_time,
+  format: ((pattern: string, ...args: unknown[]): string => formatMessage(pattern, args, exchangeTimezone)) as typeof strCore.format,
 });
 
 // ── Session values (issue #100) ──────────────────────────────────────────────
@@ -4160,22 +4936,32 @@ function chartSessionPeriods(timeframeString: string, session?: string, timezone
   return sessionPeriods(bars, { ...chartCtx, timezone: exchangeTimezone() }, timeframeString, session, timezone);
 }
 
+/**
+ * The open time of the period of `tf` that holds each bar, in UNIX milliseconds; na on bars outside `session`.
+ * @param tf - Timeframe of the periods: "D", "W", "60"... Default: the chart's.
+ * @param session - Session hours, e.g. "0930-1600"; bars outside it give na. Default: the symbol's.
+ * @param timezone - Time zone of the session hours. Default: the exchange's.
+ * @returns Series of period open times.
+ */
 function timeFunction(tf?: string, session?: string, timezone?: string): Series {
   collector();
   const { open } = chartSessionPeriods(tf || chartTimeframe().period, session, timezone);
   return perBar((t) => open(t));
 }
 
+/**
+ * The close time of the period of `tf` that holds each bar, in UNIX milliseconds; na on bars outside `session`.
+ * @param tf - Timeframe of the periods: "D", "W", "60"... Default: the chart's.
+ * @param session - Session hours, e.g. "0930-1600"; bars outside it give na. Default: the symbol's.
+ * @param timezone - Time zone of the session hours. Default: the exchange's.
+ * @returns Series of period close times.
+ */
 function timeCloseFunction(tf?: string, session?: string, timezone?: string): Series {
   collector();
   const { close } = chartSessionPeriods(tf || chartTimeframe().period, session, timezone);
   return perBar((t) => close(t));
 }
 
-/**
- * PineScript `time`: the bar open time in ms (a Series), and `time(timeframe?, session?, timezone?)`:
- * the open time of the `timeframe` period that contains the bar, `na` outside `session`.
- */
 /** Current time of the run in ms, see `ChartContext.now`. */
 let runNow = NaN;
 
@@ -4185,11 +4971,24 @@ export const timenow = new Series(ctxBars, () => {
   return runNow;
 });
 
+/**
+ * The open time of each bar, in UNIX milliseconds (a Series). Called as `time(tf?, session?, timezone?)`: the open
+ * time of the `tf` period that holds the bar, na outside `session`.
+ * @example
+ * ```js
+ * const newDay = time("D").neq(time("D").offset(1));
+ * bgcolor(color.when(newDay, color.new(color.gray, 85)));
+ * ```
+ */
 export const time = callableSeries(new Series(ctxBars, (b) => barTime(b)), timeFunction);
 
 /**
- * PineScript `time_close`: the bar close time in ms (a Series), and `time_close(timeframe?, session?, timezone?)`.
- * Needs the chart timeframe and session.
+ * The close time of each bar, in UNIX milliseconds (a Series). Called as `time_close(tf?, session?, timezone?)`: the
+ * close time of the `tf` period that holds the bar, na outside `session`.
+ * @example
+ * ```js
+ * plot(time_close.sub(time).div(60000), "Bar minutes");
+ * ```
  */
 export const time_close = callableSeries(
   new Series(ctxBars, (_b, i) => sessionBars().bars.closeOf(barTime(ctxBars.bars[i]!), chartTimeframe().period)),
@@ -4271,7 +5070,7 @@ const lastRealtime = (i: number, n: number): boolean => i === n - 1 && chartCtx.
  * it is a history bar, as in PineScript.
  * `islastconfirmedhistory` is the last bar when it is confirmed and not realtime, else the bar before it.
  */
-export const barstate = {
+export const barstate: BarstateNamespace = {
   get isfirst(): Series { return namedFlag('isfirst', (i) => i === 0); },
   get islast(): Series { return namedFlag('islast', (i, n) => i === chartBarCount(n) - 1); },
   get isconfirmed(): Series { return namedFlag('isconfirmed', (i, n) => i < n - 1 || chartCtx.lastBarConfirmed === true); },
@@ -4294,7 +5093,7 @@ export const barstate = {
  * PineScript `session.*` (1 / 0 per bar) and the constants `session.regular` / `session.extended`.
  * First and last bars are per session period; market / pre / post market use the regular hours.
  */
-export const session = {
+export const session: SessionNamespace = {
   regular: 'regular',
   extended: 'extended',
   get isfirstbar(): Series { return flag('isfirstbar'); },
@@ -4309,7 +5108,7 @@ export const session = {
 // ── request.security (issue #101) ─────────────────────────────────────────────
 
 /** PineScript `barmerge.*` constants of `request.security`. */
-export const barmerge = {
+export const barmerge: BarmergeNamespace = {
   gaps_on: 'gaps_on',
   gaps_off: 'gaps_off',
   lookahead_on: 'lookahead_on',
@@ -4319,7 +5118,7 @@ export const barmerge = {
 const HEIKIN_ASHI = 'heikinashi:';
 
 /** PineScript `ticker.heikinashi(symbol)` / `ticker.standard(symbol)` for the chart symbol. */
-export const ticker = {
+export const ticker: TickerNamespace = {
   heikinashi(symbol: string): string {
     return HEIKIN_ASHI + symbol;
   },
@@ -4415,7 +5214,7 @@ function security<T extends SecurityValue>(
   let result: T;
   let values: number[][];
   ctxBars.setAll(htf);
-  chartCtx = { ...chartCtx, timeframe: tf };
+  chartCtx = { ...chartCtx, timeframe: tf, mainTimeframe: chartCtx.mainTimeframe ?? chartCtx.timeframe };
   try {
     result = expression();
     const parts = Array.isArray(result) ? result : [result];
@@ -4467,7 +5266,13 @@ function runExternal<T extends SecurityValue>(
   ctxBars.setAll(bars);
   // the expression sees that symbol: its ticker, timeframe, calendar and properties (the chart's own symbol stays the
   // main one)
-  const seen: ChartContext = { ...chartCtx, tickerid: symbol, timeframe: tf, mainTickerid: chartCtx.mainTickerid ?? chartCtx.tickerid };
+  const seen: ChartContext = {
+    ...chartCtx,
+    tickerid: symbol,
+    timeframe: tf,
+    mainTickerid: chartCtx.mainTickerid ?? chartCtx.tickerid,
+    mainTimeframe: chartCtx.mainTimeframe ?? chartCtx.timeframe,
+  };
   for (const key of SYMBOL_INFO_KEYS) (seen as Record<string, unknown>)[key] = info[key];
   chartCtx = seen;
   try {
@@ -4693,7 +5498,7 @@ function eventSeries(times: number[], values: number[], gaps: string | undefined
 }
 
 /** PineScript `dividends.*`: the fields of `request.dividends` and the next announced dividend of the chart symbol. */
-export const dividends = {
+export const dividends: DividendsNamespace = {
   net: 'net',
   gross: 'gross',
   /** Amount of the next dividend (net), na when none is announced */
@@ -4711,10 +5516,10 @@ export const dividends = {
 } as const;
 
 /** PineScript `splits.*`: the fields of `request.splits`. */
-export const splits = { numerator: 'numerator', denominator: 'denominator' } as const;
+export const splits: SplitsNamespace = { numerator: 'numerator', denominator: 'denominator' } as const;
 
 /** PineScript `earnings.*`: the fields of `request.earnings` and the next earnings release of the chart symbol. */
-export const earnings = {
+export const earnings: EarningsNamespace = {
   actual: 'actual',
   estimate: 'estimate',
   standardized: 'standardized',
@@ -4814,7 +5619,7 @@ function earningsCall(...args: EventRequestCall): Series {
   return eventSeries(list.map((e) => e.time), eventField(list, field, 'request.earnings', ticker), a[2] as string | undefined, a[3] as string | undefined);
 }
 
-export const request = strictNamespace('request', {
+const requestMembers = strictNamespace('request', {
   security: securityCall,
   security_lower_tf: securityLowerTfCall,
   seed: seedCall,
@@ -4822,6 +5627,18 @@ export const request = strictNamespace('request', {
   splits: splitsCall,
   earnings: earningsCall,
 });
+/**
+ * Data from other symbols, timeframes and sources: `request.security` (another symbol or timeframe),
+ * `request.security_lower_tf` (the lower-timeframe bars inside each bar), `request.seed` (a separately published data series),
+ * dividends, splits and earnings. Call it before any `eachBar()` loop.
+ * @example
+ * ```js
+ * const dailyClose = request.security("", "D", () => close);
+ * plot(dailyClose, "Daily close");
+ * ```
+ */
+export const request: RequestNamespace = requestMembers;
+sameKeys<typeof requestMembers, RequestNamespace>(true);
 
 // ── Drawing objects ──────────────────────────────────────────────────────────
 // The drawing namespaces come from this bundle so that they share the registry that
@@ -4952,21 +5769,42 @@ export interface LinefillNewArgs {
 const loopBar = (): number => currentBar;
 
 /** Wraps a drawing namespace and keeps its `all` getter (the live drawings in creation order). */
-function drawings<T extends Record<string, unknown>, D>(name: string, members: T, all: () => D[]) {
+/** A drawing namespace of scripts: the members of `T`, and `all`. */
+type DrawingNamespace<T, D> = Omit<ScriptDrawing<T>, 'all'> & {
+  /** The live drawings of this kind, oldest first (a new array on each read). */
+  readonly all: D[];
+};
+
+function drawings<T extends Record<string, unknown>, D>(name: string, members: T, all: () => D[]): DrawingNamespace<T, D> {
   const out = drawingNamespace(name, members, loopBar) as ScriptDrawing<T>;
-  return Object.defineProperty(out, 'all', { get: all, enumerable: true }) as Omit<ScriptDrawing<T>, 'all'> & { readonly all: D[] };
+  return Object.defineProperty(out, 'all', { get: all, enumerable: true }) as DrawingNamespace<T, D>;
 }
 
-const lineNs = drawings('line', { ...lineCore, ...pineConstants.lineStyles }, () => lineCore.all());
-/** PineScript `line.*` (with `line.style_*`); `line.all` lists the live lines in creation order. */
+// The members are typed by their modules, so that the editor shows each function's documentation.
+const lineNs: DrawingNamespace<typeof lineCore & typeof pineConstants.lineStyles, Line> = drawings(
+  'line',
+  { ...lineCore, ...pineConstants.lineStyles },
+  () => lineCore.all()
+);
+/**
+ * Lines between two chart points: `line.new()` draws one, `line.set_*` / `line.get_*` move and read it, `line.style_*`
+ * are its styles, `line.all` lists the live lines.
+ */
 export const line = lineNs as typeof lineNs & {
   new: ((args: LineNewArgs) => Line) &
     ((x1: Numeric, y1: Numeric, x2: Numeric, y2: Numeric, args: LineNewArgs) => Line) &
     ((first_point: ChartPoint, second_point: ChartPoint, args: LineNewArgs) => Line);
 };
 
-const labelNs = drawings('label', { ...labelCore, ...pineConstants.labelStyles }, () => labelCore.all());
-/** PineScript `label.*` (with `label.style_*`); `label.all` lists the live labels in creation order. */
+const labelNs: DrawingNamespace<typeof labelCore & typeof pineConstants.labelStyles, Label> = drawings(
+  'label',
+  { ...labelCore, ...pineConstants.labelStyles },
+  () => labelCore.all()
+);
+/**
+ * Text boxes and shapes at a chart point: `label.new()` draws one, `label.set_*` / `label.get_*` change and read it,
+ * `label.style_*` are its styles, `label.all` lists the live labels.
+ */
 export const label = labelNs as typeof labelNs & {
   new: ((args: LabelNewArgs) => Label) &
     ((x: Numeric, y: Numeric, args: LabelNewArgs) => Label) &
@@ -4975,53 +5813,62 @@ export const label = labelNs as typeof labelNs & {
     ((point: ChartPoint, text: string, args: LabelNewArgs) => Label);
 };
 
-const boxNs = drawings('box', { ...boxCore }, () => boxCore.all());
-/** PineScript `box.*`; `box.all` lists the live boxes in creation order. */
+const boxNs: DrawingNamespace<typeof boxCore, Box> = drawings('box', { ...boxCore }, () => boxCore.all());
+/**
+ * Rectangles between two x coordinates and two prices, with optional text: `box.new()` draws one, `box.set_*` /
+ * `box.get_*` change and read it, `box.all` lists the live boxes.
+ */
 export const box = boxNs as typeof boxNs & {
   new: ((args: BoxNewArgs) => Box) &
     ((left: Numeric, top: Numeric, right: Numeric, bottom: Numeric, args: BoxNewArgs) => Box) &
     ((top_left: ChartPoint, bottom_right: ChartPoint, args: BoxNewArgs) => Box);
 };
 
-const linefillNs = drawings('linefill', { ...linefillCore }, () => linefillCore.all());
-/** PineScript `linefill.*`; `linefill.all` lists the live linefills in creation order. */
+const linefillNs: DrawingNamespace<typeof linefillCore, Linefill> = drawings('linefill', { ...linefillCore }, () => linefillCore.all());
+/**
+ * Colour fills between two lines that follow the lines when they move: `linefill.new()`, `linefill.set_color()`,
+ * `linefill.all`.
+ */
 export const linefill = linefillNs as typeof linefillNs & {
   new: ((args: LinefillNewArgs) => Linefill) & ((line1: Line, line2: Line, args: LinefillNewArgs) => Linefill);
 };
 
-const polylineNs = drawings('polyline', { ...polylineCore }, () => polylineCore.all());
-/** PineScript `polyline.*`; `polyline.all` lists the live polylines in creation order. */
+const polylineNs: DrawingNamespace<typeof polylineCore, Polyline> = drawings('polyline', { ...polylineCore }, () => polylineCore.all());
+/**
+ * Shapes through many chart points, straight or curved, open or closed and filled: `polyline.new()`,
+ * `polyline.delete()`, `polyline.all`.
+ */
 export const polyline = polylineNs as typeof polylineNs & {
   new: ((args: PolylineNewArgs) => Polyline) & ((points: ChartPoint[], args: PolylineNewArgs) => Polyline);
 };
 
-const tableNs = drawings('table', { ...tableCore }, () => tableCore.all());
+const tableNs: DrawingNamespace<typeof tableCore, Table> = drawings('table', { ...tableCore }, () => tableCore.all());
 /**
- * PineScript `table.*`; `table.all` lists the live tables in creation order. The live tables go to `result.tables`.
+ * Tables fixed at a place of the pane, for values and dashboards: `table.new()` creates one, `table.cell()` fills it,
+ * `table.all` lists the live tables. The live tables go to `result.tables`.
  */
-export const table = tableNs as typeof tableNs & {
+export const table: TableNamespace = tableNs as typeof tableNs & {
   new: ((args: TableNewArgs) => Table) & ((position: string, columns: number, rows: number, args: TableNewArgs) => Table);
   cell: ((args: TableCellArgs) => void) &
     ((table_id: Table, column: number, row: number, args: TableCellArgs) => void) &
     ((table_id: Table, column: number, row: number, text: string, args: TableCellArgs) => void);
 };
+sameKeys<typeof tableNs, TableNamespace>(true);
 
 /** PineScript `position.*` constants (table positions). */
 export { position };
 
-/** PineScript `text.format_*`, `text.align_*` and `text.wrap_*` constants. */
-export const text = { ...textCore };
+/** Text constants: `text.format_*` (bold, italic), `text.align_*` (alignment) and `text.wrap_*` (wrapping). */
+export const text: typeof textCore = { ...textCore };
 
-/** PineScript constant namespaces (`shape.triangleup`, `size.small`, `xloc.bar_time`, `extend.right`...): the strings
- *  the functions take. */
-export const { shape, location, size, xloc, yloc, extend, display, format, font, scale, order, currency, adjustment } =
-  pineConstants;
+// The constant namespaces (`shape.triangleup`, `size.small`, `xloc.bar_time`...), each documented in constants.ts.
+export { shape, location, size, xloc, yloc, extend, display, format, font, scale, order, currency, adjustment } from './constants.js';
 
 /**
  * PineScript `chart.point.*`. `chart.point.now(price?)` is the point of the current bar
  * (index, time, and `price`, default the close), so it runs inside eachBar().
  */
-export const chart = {
+export const chart: ChartNamespace = {
   /** Chart foreground colour (PineScript `chart.fg_color`), from the chart context. */
   get fg_color(): string {
     return chartText('foregroundColor', 'chart.fg_color');
@@ -5075,14 +5922,33 @@ export const chart = {
   },
 };
 
-/** Wraps a plain value array (e.g. a side output accumulated inside eachBar)
- *  into a Series aligned with the current bars. */
+/**
+ * Makes a Series from an array of numbers, one per bar (oldest first), e.g. values collected inside `eachBar()`.
+ * @param values - One value per bar; NaN is na.
+ * @returns Series of the values.
+ * @example
+ * ```js
+ * const ranges = [];
+ * eachBar((c) => { ranges.push(c.high - c.low); });
+ * plot(seriesOf(ranges), "Range");
+ * ```
+ */
 export function seriesOf(values: number[]): Series {
   collector();
   return Series.fromArray(ctxBars, values);
 }
 
-/** PineScript `alertcondition()` — collected for the host's alert engine. */
+/**
+ * Declares a condition users can create an alert on (in the app's alert dialog). It does not send an alert itself.
+ * @param condition - Series that is true (non-zero) on the bars where the alert fires.
+ * @param title - Name of the condition in the alert dialog.
+ * @param message - Default text of the alert. Default: the title.
+ * @example
+ * ```js
+ * const cross = ta.crossover(close, ta.sma(close, 50));
+ * alertcondition(cross, "Price above SMA 50", "Close crossed above its 50-bar average");
+ * ```
+ */
 export function alertcondition(condition: Series, title: string, message?: string): void {
   const c = collector();
   const id = `alert${c.alertConfig.length}`;
@@ -5124,12 +5990,23 @@ function alertImpl(message: string | ReadonlyArray<string | undefined>, freq: Al
   else for (let i = 0; i < b.length; i++) call(i);
 }
 
-/** PineScript `alert()` with the `alert.freq_*` constants: `alert('Crossed', alert.freq_once_per_bar_close)`. */
-export const alert = Object.assign(alertImpl, {
+const alertMembers = Object.assign(alertImpl, {
   freq_all: 'all',
   freq_once_per_bar: 'once_per_bar',
   freq_once_per_bar_close: 'once_per_bar_close',
 } as const);
+/**
+ * Sends an alert message while the script runs (to the alerts set on the script), with the `alert.freq_*`
+ * constants for how often it may fire.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   if (c.get(close) > c.get(high, 1)) alert("New high", alert.freq_once_per_bar_close);
+ * });
+ * ```
+ */
+export const alert: AlertApi = alertMembers;
+sameKeys<typeof alertMembers, AlertApi>(true);
 
 // ── Logs (log.info / log.warning / log.error) ────────────────────────────────
 
@@ -5152,8 +6029,9 @@ export const MAX_LOG_ENTRIES = 10_000;
 let logLineResolver: ((stack: string) => number | undefined) | null = null;
 
 /**
- * How the host finds the line of the script that called log.*(): `resolver` gets the stack of the call (an Error's
- * `stack`) and gives the line in the script's own source. Null (the default): messages have no line.
+ * Host-side: how the host finds the line of the script that called log.*(). Scripts never call it.
+ * @param resolver - Gets the stack of the call (an Error's `stack`) and gives the line in the script's own source;
+ *   null (the default): messages have no line.
  */
 export function setLogLineResolver(resolver: ((stack: string) => number | undefined) | null): void {
   logLineResolver = resolver;
@@ -5182,14 +6060,7 @@ function logImpl(level: LogLevel, message: string | ReadonlyArray<string | undef
   if (c.logs.length > MAX_LOG_ENTRIES * 2) c.logs.splice(0, c.logs.length - MAX_LOG_ENTRIES);
 }
 
-/**
- * PineScript `log.info()`, `log.warning()` and `log.error()`: a message for the host's logs panel, made on the current
- * bar inside eachBar() / strategy.eachBar(), on every bar at the top level of the script (which PineScript runs on
- * every bar; `message` is then a text or one text per bar, a bar whose text is na makes no message). With arguments,
- * `message` is a str.format() pattern (`log.info('close {0}', close)`), a Series argument giving its value on the bar.
- * The messages of a run are in `result.logs`, by bar ({@link MAX_LOG_ENTRIES} newest kept).
- */
-export const log = strictNamespace('log', {
+const logMembers = strictNamespace('log', {
   info(message: string | ReadonlyArray<string | undefined>, ...args: unknown[]): void {
     logImpl('info', message, args);
   },
@@ -5200,6 +6071,18 @@ export const log = strictNamespace('log', {
     logImpl('error', message, args);
   },
 });
+/**
+ * Messages for the logs panel: `log.info`, `log.warning` and `log.error`. Inside `eachBar()` a call makes a message on
+ * the current bar; at the top level, one message per bar. With arguments the message is a `str.format()` pattern.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   if (c.get(volume) > 2 * c.get(ta.sma(volume, 20))) log.info("Volume spike: {0}", c.get(volume));
+ * });
+ * ```
+ */
+export const log: LogNamespace = logMembers;
+sameKeys<typeof logMembers, LogNamespace>(true);
 
 /** The messages of a resumed run calculated from bar `from`: those of the run before on the bars before `from`, then the
  *  new ones on the bars from `from` (the top-level log calls of a resumed run make them again on every bar). */
@@ -5234,11 +6117,20 @@ export type {
   StrategyVariable,
 } from '../strategy/index.js';
 
-/** PineScript `math.*`; `math.round_to_mintick(x)` uses `syminfo.mintick` of the chart context. */
 const { saveRandom: _saveRandom, restoreRandom: _restoreRandom, ...mathScript } = mathCore;
 void _saveRandom;
 void _restoreRandom;
-export const math = strictNamespace('math', {
+/**
+ * Math functions and constants for numbers and Series: rounding, min and max, powers and logarithms, trigonometry,
+ * random numbers, `math.pi`... A Series argument gives a Series, numbers give a number. `math.round_to_mintick`
+ * uses the symbol's tick size.
+ * @example
+ * ```js
+ * const range = math.abs(close.sub(open));
+ * plot(math.round(ta.sma(range, 10), 2), "Body");
+ * ```
+ */
+export const math: Omit<typeof mathCore, 'saveRandom' | 'restoreRandom'> = strictNamespace('math', {
   ...mathScript,
   // the generators start again on each run: a resumed run would draw other numbers (#206)
   random: ((min?: number, max?: number, seed?: number) => {
@@ -5272,11 +6164,13 @@ function checkLength(fn: string, length: unknown): number {
   return length;
 }
 
-/**
- * Not in PineScript: plain-English names for the most used calculations, beside the PineScript ones (`ta.*`). They
- * take Series or numbers and give a Series; a condition gives 1 where true and 0 where false.
- */
-export const calc = strictNamespace('calc', outsideBarLoops({
+/** The conditions of `calc.all()` / `calc.any()` as Series; at least one is needed. */
+function conditionsOf(name: string, conditions: Array<Series | number>): Series[] {
+  if (!conditions.length) throw new ScriptError(`${name}(): give at least one condition, e.g. ${name}(close.gt(open), volume.gt(0)).`);
+  return conditions.map(asSeries);
+}
+
+const calcMembers = strictNamespace('calc', outsideBarLoops({
   /** Moving average of the last `length` values: kind 'simple' (default), 'exponential', 'weighted', 'smoothed', 'hull' or 'volume-weighted'. */
   average(source: Series | number, length: number, kind: string = 'simple'): Series {
     const fn = AVERAGE_KINDS[kind];
@@ -5319,12 +6213,22 @@ export const calc = strictNamespace('calc', outsideBarLoops({
   /** `whenTrue` where the condition holds, else `whenFalse`. */
   ifElse: (condition: Series | number, whenTrue: Series | number, whenFalse: Series | number): Series => asSeries(condition).iff(whenTrue, whenFalse),
   /** 1 where every condition holds. */
-  all: (...conditions: Array<Series | number>): Series => conditions.map(asSeries).reduce((x, y) => x.and(y)),
+  all: (...conditions: Array<Series | number>): Series => conditionsOf('calc.all', conditions).reduce((x, y) => x.and(y)),
   /** 1 where one of the conditions holds. */
-  any: (...conditions: Array<Series | number>): Series => conditions.map(asSeries).reduce((x, y) => x.or(y)),
+  any: (...conditions: Array<Series | number>): Series => conditionsOf('calc.any', conditions).reduce((x, y) => x.or(y)),
 }, 'calc'));
+/**
+ * Plain-English names for the most used calculations (`calc.average`, `calc.crossesAbove`...), beside the `ta.*` ones.
+ * They take Series or numbers and give a Series; a condition gives 1 where true and 0 where false.
+ */
+export const calc: CalcNamespace = calcMembers;
+sameKeys<typeof calcMembers, CalcNamespace>(true);
 
-export * as compare from '../compare/index.js';
+/**
+ * Comparisons of two numbers with a tolerance of 1e-10 (`compare.eq(0.1 + 0.2, 0.3)` is true), for the plain numbers
+ * of a bar loop.
+ */
+export const compare = compareCore;
 export { isInputActive } from '../runtime/input-active.js';
 export type {
   Bar,

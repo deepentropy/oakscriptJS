@@ -343,17 +343,35 @@ function near(name: string, names: string[]): string[] {
 }
 
 /**
- * The Series (or number) a formula gives: `formula("rsi(close, length) > 70", { length })`. `variables`: the names the
- * formula can use besides the prices (open, high, low, close, volume, hl2, hlc3, ohlc4, hlcc4, bar_index): numbers
- * (settings) or Series (other calculations). A condition gives 1 where it is true and 0 where it is false. A mistake
- * throws a `ScriptError` that shows where it is.
+ * The Series a formula written as text gives, e.g. a formula a user typed in a setting. A condition gives 1 where it
+ * is true and 0 where it is false. A mistake throws an error that shows where it is.
+ * @param text - The formula: prices (open, high, low, close, volume, hl2, hlc3, ohlc4, hlcc4, bar_index), numbers,
+ *   operators and functions such as `sma(close, 20)` or `rsi(close, length) > 70`.
+ * @param variables - Other names the formula can use: numbers (settings) or Series (other calculations).
+ *   Default: `{}`.
+ * @returns Series of the formula's values.
+ * @example
+ * ```js
+ * const length = input.int(14, "Length");
+ * plot(formula("rsi(close, length) - 50", { length }), "Centered RSI");
+ * ```
  */
 export function formula(text: string, variables: FormulaVariables = {}): Series {
   const v = evaluateFormula(text, variables);
   return typeof v === 'number' ? constant(v) : v;
 }
 
-/** {@link formula}, with a number when the formula uses no Series (`"length * 2"`). */
+/**
+ * Like {@link formula}, but gives a number when the formula uses no Series (`"length * 2"`).
+ * @param text - The formula.
+ * @param variables - Other names the formula can use: numbers or Series. Default: `{}`.
+ * @returns A Series, or a number for a formula without Series.
+ * @example
+ * ```js
+ * const length = input.int(10, "Length");
+ * const slow = evaluateFormula("length * 2", { length });
+ * ```
+ */
 export function evaluateFormula(text: string, variables: FormulaVariables = {}): Series | number {
   if (typeof text !== 'string' || !text.trim()) throw new ScriptError('formula(): write the calculation as a text, e.g. formula("ema(close, 5) - ema(close, 35)").');
   const fail = (msg: string, at: number): never => {

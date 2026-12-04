@@ -198,8 +198,10 @@ function colorOf(v: unknown): string | undefined {
 }
 
 /**
- * The mistakes of an indicator in JSON, one message each ("plots[1]: "value" is missing."); empty when there are
- * none. The formulas are checked when the indicator runs.
+ * Host-side: the mistakes of an indicator in JSON, one message each ("plots[1]: "value" is missing."); empty when
+ * there are none. The formulas are checked when the indicator runs. A script does not call it.
+ * @param spec - The indicator in JSON, as parsed (an object).
+ * @returns One message per mistake.
  */
 export function checkIndicatorJson(spec: unknown): string[] {
   const c = new Checker();
@@ -323,7 +325,12 @@ function declareInput(id: string, v: JsonInput): number | boolean | string | Ser
   }
 }
 
-/** The script body of an indicator in JSON (for `executeScript`, or a host's own runner). Throws on a mistake. */
+/**
+ * Host-side: the script body of an indicator in JSON (for `executeScript`, or a host's own runner). A script does not
+ * call it.
+ * @param spec - The indicator in JSON: an object, or its text.
+ * @returns The script body. Throws on a mistake in the JSON.
+ */
 export function indicatorBodyFromJson(spec: IndicatorJson | string): () => void {
   const parsed = parseSpec(spec);
   const errors = checkIndicatorJson(parsed);
@@ -428,7 +435,8 @@ function parseSpec(spec: IndicatorJson | string): unknown {
 }
 
 /**
- * An indicator described in JSON (an object or its text), ready to use: the same as `defineIndicator` of its script.
+ * Host-side: an indicator described in JSON (an object or its text), ready to use: the same as `defineIndicator` of
+ * its script. A script does not call it.
  *
  * ```js
  * const cross = defineIndicatorFromJson({
@@ -440,6 +448,9 @@ function parseSpec(spec: IndicatorJson | string): unknown {
  * });
  * cross.calculate(bars, { fast: 5 });
  * ```
+ * @param spec - The indicator in JSON: an object, or its text.
+ * @param options - Strict mode and the other run options. Default: `{}`.
+ * @returns The indicator, as `defineIndicator` gives it. Throws on a mistake in the JSON.
  */
 export function defineIndicatorFromJson(spec: IndicatorJson | string, options: DefineIndicatorOptions = {}): IndicatorDefinition {
   return defineIndicator(indicatorBodyFromJson(spec), options);

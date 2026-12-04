@@ -45,7 +45,7 @@ const alphaOf = (transp: number): float =>
  *   transparent
  *
  * @example
- * ```typescript
+ * ```js
  * color.rgb(255, 0, 0) // Returns: "rgb(255, 0, 0)" - Red
  * color.rgb(0, 255, 0, 50) // Returns: "rgba(0, 255, 0, 0.5)" - Semi-transparent green
  * color.rgb(300, 0, 0) // Returns: "rgb(255, 0, 0)" - Clamped to 255
@@ -77,7 +77,7 @@ export function rgb(red: simple_int, green: simple_int, blue: simple_int, transp
  * - Format: RRGGBB where each component is 00-FF
  *
  * @example
- * ```typescript
+ * ```js
  * color.from_hex("#FF0000") // Returns: "rgb(255, 0, 0)" - Red
  * color.from_hex("00FF00", 50) // Returns: "rgba(0, 255, 0, 0.5)" - Semi-transparent green
  * color.from_hex("#0000FF") // Returns: "rgb(0, 0, 255)" - Blue
@@ -113,7 +113,7 @@ export function from_hex(hex: string, transp?: simple_float): string {
  *   `color.new(color(na), 30)` is computed at compile time and stays na; a JS function cannot tell the two apart.
  *
  * @example
- * ```typescript
+ * ```js
  * const red = color.rgb(255, 0, 0)
  * color.new_color(red, 50) // Returns: "rgba(255, 0, 0, 0.5)" - Semi-transparent red
  * color.new_color(red, 0) // Returns: "rgb(255, 0, 0)" - Fully opaque
@@ -153,7 +153,7 @@ const NEW_COLORS_KEPT = 1024;
  * @returns Red component value (0-255)
  *
  * @example
- * ```typescript
+ * ```js
  * color.r(color.rgb(255, 128, 64)) // Returns: 255
  * color.r(color.from_hex("#FF0000")) // Returns: 255
  * color.r(color.from_hex("#FFA500")) // Returns: 255 (orange)
@@ -170,7 +170,7 @@ export function r(clr: color): int {
  * @returns Green component value (0-255)
  *
  * @example
- * ```typescript
+ * ```js
  * color.g(color.rgb(255, 128, 64)) // Returns: 128
  * color.g(color.from_hex("#00FF00")) // Returns: 255
  * color.g(color.from_hex("#FFA500")) // Returns: 165 (orange)
@@ -187,7 +187,7 @@ export function g(clr: color): int {
  * @returns Blue component value (0-255)
  *
  * @example
- * ```typescript
+ * ```js
  * color.b(color.rgb(255, 128, 64)) // Returns: 64
  * color.b(color.from_hex("#0000FF")) // Returns: 255
  * color.b(color.from_hex("#FFA500")) // Returns: 0 (orange)
@@ -211,7 +211,7 @@ export function b(clr: color): int {
  * - an `na` colour (null / undefined) is fully transparent: 100
  *
  * @example
- * ```typescript
+ * ```js
  * color.t(color.rgb(255, 0, 0)) // Returns: 0 (opaque)
  * color.t(color.rgb(255, 0, 0, 50)) // Returns: 50
  * color.t(color.rgb(255, 0, 0, 100)) // Returns: 100 (fully transparent)
@@ -348,7 +348,7 @@ export const yellow = '#FDD835';
  * - Works with rgb(), rgba() and hex (#RRGGBB, #RRGGBBAA) colours
  *
  * @example
- * ```typescript
+ * ```js
  * // Value at middle of range gets middle color
  * const midColor = color.from_gradient(50, 0, 100,
  *   color.rgb(255, 0, 0),    // Red at bottom
@@ -356,8 +356,8 @@ export const yellow = '#FDD835';
  * ); // Returns color between red and green
  *
  * // Value at extremes
- * const lowColor = color.from_gradient(-10, 0, 100, red, green); // Returns red
- * const highColor = color.from_gradient(150, 0, 100, red, green); // Returns green
+ * const lowColor = color.from_gradient(-10, 0, 100, color.red, color.green); // red: at or below the bottom
+ * const highColor = color.from_gradient(150, 0, 100, color.red, color.green); // green: at or above the top
  * ```
  */
 export function from_gradient(
@@ -411,7 +411,7 @@ export function from_gradient(
  * This is an alias for `new_color()` to match PineScript's `color.new()` syntax.
  *
  * @example
- * ```typescript
+ * ```js
  * const redColor = color.rgb(255, 0, 0);
  * const transparentRed = color.new(redColor, 50); // 50% transparent red
  * ```

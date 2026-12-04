@@ -1,11 +1,10 @@
 /**
- * Label namespace
- * Functions for creating and manipulating label drawing objects.
+ * Label namespace: functions that create, read, change and delete label drawings (`label.*`).
  *
  * @remarks
- * Labels are primarily used for annotations and marking points on the chart.
- * They have limited computational value compared to lines and boxes, but getters
- * allow retrieving position and text for conditional logic.
+ * A label is a text box or a shape at one point of the chart: a bar index (`xloc.bar_index`, the default), a UNIX
+ * time in ms (`xloc.bar_time`) or a percent of the pane's width (`xloc.pane`), and a price, or above / below the bar
+ * with `yloc.abovebar` / `yloc.belowbar`.
  *
  * @version 6
  */
@@ -18,19 +17,34 @@ type LabelYloc = 'price' | 'abovebar' | 'belowbar';
 type LabelStyle = NonNullable<Label['style']>;
 
 /**
- * Creates a new label (PineScript `label.new`), with a chart point or with coordinates:
- *
- * - `label.new(point, text?, xloc?, yloc?, color?, style?, textcolor?, size?, textalign?, tooltip?,
- *   text_font_family?, force_overlay?, text_formatting?)`
- * - `label.new(x, y, text?, xloc?, yloc?, color?, style?, textcolor?, size?, textalign?, tooltip?,
- *   text_font_family?, force_overlay?, text_formatting?)`
- *
- * With a chart point, x is `point.index` for `bar_index` labels and `point.time` for `bar_time` labels.
- *
+ * Draws a label at a chart point and returns its handle, to change or delete it later.
+ * With `xloc.bar_index` the x of the point is its `index`, with `xloc.bar_time` its `time`. Labels above
+ * `max_labels_count` (default 50) are deleted oldest first.
+ * @param point - Where the label points (`chart.point.now()`, `chart.point.from_index(...)`...).
+ * @param text - Text of the label; `\n` starts a new line. Default: "".
+ * @param xloc - What the x coordinate is: `xloc.bar_index`, `xloc.bar_time` or `xloc.pane`. Default: `xloc.bar_index`.
+ * @param yloc - `yloc.price` (at the point's price), `yloc.abovebar` or `yloc.belowbar` (above the high / below the
+ *   low of the bar). Default: `yloc.price`.
+ * @param labelColor - Colour of the label box or shape. Default: blue (#2962FF).
+ * @param style - `label.style_label_down`, `label.style_label_up`, `label.style_label_left`... or a shape style
+ *   (`label.style_circle`, `label.style_triangleup`...). Default: `label.style_label_down`.
+ * @param textcolor - Text colour. Default: white.
+ * @param size - `size.tiny`, `size.small`, `size.normal`, `size.large`, `size.huge`, `size.auto`, or a size in points.
+ *   Default: `size.normal`.
+ * @param textalign - Alignment of the text lines: `text.align_left`, `text.align_center` or `text.align_right`.
+ *   Default: `text.align_center`.
+ * @param tooltip - Text shown when the pointer is over the label. Default: none.
+ * @param text_font_family - `font.family_default` or `font.family_monospace`. Default: `font.family_default`.
+ * @param force_overlay - When true, the label is drawn on the price pane even if the script has its own pane.
+ *   Default: false.
+ * @param text_formatting - `text.format_bold`, `text.format_italic`, their sum, or `text.format_none`.
+ *   Default: `text.format_none`.
+ * @returns The new label.
  * @example
- * ```typescript
- * const signal = label.new(10, 105.5, 'BUY');
- * const atPoint = label.new(chartPoint.from_index(10, 105.5), 'BUY');
+ * ```js
+ * eachBar((c) => {
+ *   if (c.i === c.n - 1) label.new(chart.point.now(c.high), "Last", { style: label.style_label_down });
+ * });
  * ```
  */
 export function new_label(
@@ -48,6 +62,39 @@ export function new_label(
   force_overlay?: boolean,
   text_formatting?: number
 ): Label;
+/**
+ * Draws a label at (x, y) and returns its handle, to change or delete it later.
+ * Inside `eachBar` a Series argument is read on the current bar; the optional arguments can also be given by name in
+ * an object after the coordinates. A bar index x is rounded down. Labels above `max_labels_count` (default 50) are
+ * deleted oldest first.
+ * @param x - A bar index, a UNIX time in ms (`xloc.bar_time`) or a percent of the pane's width (`xloc.pane`).
+ * @param y - Price of the label (not used with `yloc.abovebar` / `yloc.belowbar`).
+ * @param text - Text of the label; `\n` starts a new line. Default: "".
+ * @param xloc - What the x coordinate is: `xloc.bar_index`, `xloc.bar_time` or `xloc.pane`. Default: `xloc.bar_index`.
+ * @param yloc - `yloc.price` (at `y`), `yloc.abovebar` or `yloc.belowbar` (above the high / below the low of the
+ *   bar). Default: `yloc.price`.
+ * @param labelColor - Colour of the label box or shape. Default: blue (#2962FF).
+ * @param style - `label.style_label_down`, `label.style_label_up`, `label.style_label_left`... or a shape style
+ *   (`label.style_circle`, `label.style_triangleup`...). Default: `label.style_label_down`.
+ * @param textcolor - Text colour. Default: white.
+ * @param size - `size.tiny`, `size.small`, `size.normal`, `size.large`, `size.huge`, `size.auto`, or a size in points.
+ *   Default: `size.normal`.
+ * @param textalign - Alignment of the text lines: `text.align_left`, `text.align_center` or `text.align_right`.
+ *   Default: `text.align_center`.
+ * @param tooltip - Text shown when the pointer is over the label. Default: none.
+ * @param text_font_family - `font.family_default` or `font.family_monospace`. Default: `font.family_default`.
+ * @param force_overlay - When true, the label is drawn on the price pane even if the script has its own pane.
+ *   Default: false.
+ * @param text_formatting - `text.format_bold`, `text.format_italic`, their sum, or `text.format_none`.
+ *   Default: `text.format_none`.
+ * @returns The new label.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   if (c.i === c.n - 1) label.new(c.i, c.high, "Last", { color: color.gray, textcolor: color.white });
+ * });
+ * ```
+ */
 export function new_label(
   x: number,
   y: number,
@@ -86,7 +133,7 @@ export function new_label(...args: unknown[]): Label {
     y,
     xloc: xloc ?? 'bar_index',
     yloc: yloc ?? 'price',
-    // PineScript: a label without text has the text "" (label.get_text gives "")
+    // a label without text has the text "" (label.get_text gives "")
     text: text ?? '',
     tooltip,
     color: labelColor,
@@ -101,15 +148,15 @@ export function new_label(...args: unknown[]): Label {
 }
 
 /**
- * Returns the x coordinate.
- *
- * @param id - Label object
- * @returns X coordinate (bar index or timestamp)
- *
+ * Returns the x coordinate of the label.
+ * @param id - The label.
+ * @returns A bar index, a UNIX time in ms or a pane percent, by the label's xloc; NaN for a deleted label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * const x = label.get_x(label); // Returns 50
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i - 5, c.high, "Pivot");
+ *   const age = c.i - label.get_x(lb); // 5
+ * });
  * ```
  */
 export function get_x(id: Label): number {
@@ -117,15 +164,15 @@ export function get_x(id: Label): number {
 }
 
 /**
- * Returns the y coordinate (price level).
- *
- * @param id - Label object
- * @returns Y coordinate (price)
- *
+ * Returns the price of the label.
+ * @param id - The label.
+ * @returns The label's price; NaN for a deleted label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * const y = label.get_y(label); // Returns 155.5
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "High");
+ *   const above = c.close > label.get_y(lb);
+ * });
  * ```
  */
 export function get_y(id: Label): number {
@@ -133,15 +180,15 @@ export function get_y(id: Label): number {
 }
 
 /**
- * Returns the label text content.
- *
- * @param id - Label object
- * @returns Text content (or undefined if no text)
- *
+ * Returns the text of the label.
+ * @param id - The label.
+ * @returns The label text ("" when it was created without one).
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot High');
- * const text = label.get_text(label); // Returns 'Pivot High'
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "Up");
+ *   if (label.get_text(lb) === "Up") label.set_color(lb, color.green);
+ * });
  * ```
  */
 export function get_text(id: Label): string | undefined {
@@ -149,21 +196,16 @@ export function get_text(id: Label): string | undefined {
 }
 
 /**
- * Creates a copy of the label object.
- *
- * @param id - Label object to copy
- * @returns New label object with same properties
- *
- * @remarks
- * Creates a shallow copy of the label. Modifications to the copy won't affect the original.
- *
+ * Makes a new label with the same position, text and style as `id` (it counts toward `max_labels_count`).
+ * Changing the copy does not change the original.
+ * @param id - The label to copy.
+ * @returns The new label.
  * @example
- * ```typescript
- * const original = label.new(50, 155.5, 'Pivot');
- * const copied = label.copy(original);
- *
- * // Modify copy without affecting original
- * copied.text = 'New Text';
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "Mark");
+ *   label.set_y(label.copy(lb), c.low); // the same label at the low
+ * });
  * ```
  */
 export function copy(id: Label): Label {
@@ -175,16 +217,16 @@ export function copy(id: Label): Label {
 // =============================================================================
 
 /**
- * Sets the x coordinate.
- *
- * @param id - Label object to modify
- * @param x - New x coordinate
- * @returns Modified label object
- *
+ * Moves the label to another x. Does nothing on a deleted label.
+ * @param id - The label.
+ * @param x - New x: a bar index, a UNIX time in ms or a pane percent, by the label's xloc. A bar index is rounded down.
+ * @returns The same label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * label.set_x(label, 55); // Move to bar 55
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "Next");
+ *   label.set_x(lb, c.i + 5);
+ * });
  * ```
  */
 export function set_x(id: Label, x: number): Label {
@@ -195,16 +237,16 @@ export function set_x(id: Label, x: number): Label {
 }
 
 /**
- * Sets the y coordinate (price level).
- *
- * @param id - Label object to modify
- * @param y - New y coordinate
- * @returns Modified label object
- *
+ * Moves the label to another price. Does nothing on a deleted label.
+ * @param id - The label.
+ * @param y - New price.
+ * @returns The same label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * label.set_y(label, 160); // Move to price 160
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "Low");
+ *   label.set_y(lb, c.low);
+ * });
  * ```
  */
 export function set_y(id: Label, y: number): Label {
@@ -214,17 +256,17 @@ export function set_y(id: Label, y: number): Label {
 }
 
 /**
- * Sets both x and y coordinates.
- *
- * @param id - Label object to modify
- * @param x - New x coordinate
- * @param y - New y coordinate
- * @returns Modified label object
- *
+ * Moves the label to another x and price. Does nothing on a deleted label.
+ * @param id - The label.
+ * @param x - New x: a bar index, a UNIX time in ms or a pane percent, by the label's xloc. A bar index is rounded down.
+ * @param y - New price.
+ * @returns The same label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * label.set_xy(label, 60, 160); // Move to (60, 160)
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i - 1, c.get(close, 1), "Close");
+ *   label.set_xy(lb, c.i, c.close);
+ * });
  * ```
  */
 export function set_xy(id: Label, x: number, y: number): Label {
@@ -236,20 +278,18 @@ export function set_xy(id: Label, x: number, y: number): Label {
 }
 
 /**
- * Sets the x-axis coordinate system.
- *
- * @param id - Label object to modify
- * @param x - New x coordinate
- * @param xloc - New coordinate system
- * @returns Modified label object
- *
- * @remarks
- * When changing xloc, you must provide an appropriate x coordinate for the new system.
- *
+ * Changes what the label's x coordinate is and sets it in that unit. Does nothing on a deleted label.
+ * @param id - The label.
+ * @param x - New x, in the unit of `xloc`.
+ * @param xloc - `xloc.bar_index` (bar index), `xloc.bar_time` (UNIX time in ms) or `xloc.pane` (percent of the
+ *   pane's width).
+ * @returns The same label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * label.set_xloc(label, 1609459200000, 'bar_time'); // Change to timestamp
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "Now");
+ *   label.set_xloc(lb, c.time, xloc.bar_time);
+ * });
  * ```
  */
 export function set_xloc(id: Label, x: number, xloc: 'bar_index' | 'bar_time' | 'pane'): Label {
@@ -260,8 +300,18 @@ export function set_xloc(id: Label, x: number, xloc: 'bar_index' | 'bar_time' | 
 }
 
 /**
- * Sets the y-location mode of the label (PineScript `label.set_yloc(id, yloc)`): `price` uses the
- * label's y, `abovebar` / `belowbar` place it above / below the bar.
+ * Sets how the label is placed vertically. Does nothing on a deleted label.
+ * @param id - The label.
+ * @param yloc - `yloc.price` (at the label's price), `yloc.abovebar` (above the bar's high) or `yloc.belowbar`
+ *   (below the bar's low).
+ * @returns The same label.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.close, "Buy", { style: label.style_label_up });
+ *   label.set_yloc(lb, yloc.belowbar);
+ * });
+ * ```
  */
 export function set_yloc(id: Label, yloc: 'price' | 'abovebar' | 'belowbar'): Label {
   if (isDeleted(id)) return id;
@@ -274,16 +324,16 @@ export function set_yloc(id: Label, yloc: 'price' | 'abovebar' | 'belowbar'): La
 // =============================================================================
 
 /**
- * Sets the text content.
- *
- * @param id - Label object to modify
- * @param text - New text content
- * @returns Modified label object
- *
+ * Sets the text of the label. Does nothing on a deleted label.
+ * @param id - The label.
+ * @param text - New text; `\n` starts a new line.
+ * @returns The same label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * label.set_text(label, 'Updated Text');
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "");
+ *   label.set_text(lb, str.tostring(c.close, "#.##"));
+ * });
  * ```
  */
 export function set_text(id: Label, text: string): Label {
@@ -293,16 +343,16 @@ export function set_text(id: Label, text: string): Label {
 }
 
 /**
- * Sets the tooltip text.
- *
- * @param id - Label object to modify
- * @param tooltip - New tooltip text
- * @returns Modified label object
- *
+ * Sets the text shown when the pointer is over the label. Does nothing on a deleted label.
+ * @param id - The label.
+ * @param tooltip - New tooltip text.
+ * @returns The same label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * label.set_tooltip(label, 'Resistance level formed at 155.5');
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "H");
+ *   label.set_tooltip(lb, "High " + str.tostring(c.high));
+ * });
  * ```
  */
 export function set_tooltip(id: Label, tooltip: string): Label {
@@ -316,16 +366,16 @@ export function set_tooltip(id: Label, tooltip: string): Label {
 // =============================================================================
 
 /**
- * Sets the label color (border and arrow).
- *
- * @param id - Label object to modify
- * @param labelColor - New color
- * @returns Modified label object
- *
+ * Sets the colour of the label box or shape. Does nothing on a deleted label.
+ * @param id - The label.
+ * @param labelColor - New colour (`color.red`, `"#FF0000"`, `color.new(color.red, 50)`...).
+ * @returns The same label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * label.set_color(label, '#FF0000'); // Red label
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "Bar");
+ *   label.set_color(lb, c.close > c.open ? color.green : color.red);
+ * });
  * ```
  */
 export function set_color(id: Label, labelColor: color): Label {
@@ -335,16 +385,16 @@ export function set_color(id: Label, labelColor: color): Label {
 }
 
 /**
- * Sets the text color.
- *
- * @param id - Label object to modify
- * @param textColor - New text color
- * @returns Modified label object
- *
+ * Sets the text colour of the label. Does nothing on a deleted label.
+ * @param id - The label.
+ * @param textColor - New text colour.
+ * @returns The same label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * label.set_textcolor(label, '#FFFFFF'); // White text
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "Note", { style: label.style_none });
+ *   label.set_textcolor(lb, color.orange);
+ * });
  * ```
  */
 export function set_textcolor(id: Label, textColor: color): Label {
@@ -354,16 +404,20 @@ export function set_textcolor(id: Label, textColor: color): Label {
 }
 
 /**
- * Sets the label style.
- *
- * @param id - Label object to modify
- * @param style - New label style
- * @returns Modified label object
- *
+ * Sets the label style: a box with a tip on one side, a box centred on the point, a shape, or text only.
+ * Does nothing on a deleted label.
+ * @param id - The label.
+ * @param style - A `label.style_*` constant: `label.style_label_down`, `label.style_label_up`,
+ *   `label.style_label_left`, `label.style_label_right`, `label.style_label_center`, the corner styles
+ *   (`label.style_label_lower_left`...), the shapes (`label.style_circle`, `label.style_xcross`...),
+ *   `label.style_text_outline` or `label.style_none`.
+ * @returns The same label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * label.set_style(label, 'label_down'); // Arrow pointing down
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.low, "Low");
+ *   label.set_style(lb, label.style_label_up);
+ * });
  * ```
  */
 export function set_style(
@@ -379,16 +433,16 @@ export function set_style(
 }
 
 /**
- * Sets the label size.
- *
- * @param id - Label object to modify
- * @param size - New size
- * @returns Modified label object
- *
+ * Sets the size of the label text (and of its shape for the shape styles). Does nothing on a deleted label.
+ * @param id - The label.
+ * @param size - `size.tiny`, `size.small`, `size.normal`, `size.large`, `size.huge`, `size.auto`, or a size in points.
+ * @returns The same label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * label.set_size(label, 'large'); // Larger label
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "Big");
+ *   label.set_size(lb, size.large);
+ * });
  * ```
  */
 export function set_size(id: Label, size: string | number): Label {
@@ -398,16 +452,16 @@ export function set_size(id: Label, size: string | number): Label {
 }
 
 /**
- * Sets the text alignment.
- *
- * @param id - Label object to modify
- * @param align - New text alignment
- * @returns Modified label object
- *
+ * Sets how the lines of a multi-line text are aligned. Does nothing on a deleted label.
+ * @param id - The label.
+ * @param align - `text.align_left`, `text.align_center` or `text.align_right`.
+ * @returns The same label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * label.set_textalign(label, 'center'); // Center-aligned text
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "Open\nClose");
+ *   label.set_textalign(lb, text.align_left);
+ * });
  * ```
  */
 export function set_textalign(id: Label, align: 'left' | 'center' | 'right'): Label {
@@ -417,16 +471,16 @@ export function set_textalign(id: Label, align: 'left' | 'center' | 'right'): La
 }
 
 /**
- * Sets the text font family.
- *
- * @param id - Label object to modify
- * @param font - New font family
- * @returns Modified label object
- *
+ * Sets the font family of the label text. Does nothing on a deleted label.
+ * @param id - The label.
+ * @param font - `font.family_default` or `font.family_monospace`.
+ * @returns The same label.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * label.set_text_font_family(label, 'monospace');
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, str.tostring(c.close, "0.00"));
+ *   label.set_text_font_family(lb, font.family_monospace);
+ * });
  * ```
  */
 export function set_text_font_family(id: Label, font: 'default' | 'monospace'): Label {
@@ -436,19 +490,15 @@ export function set_text_font_family(id: Label, font: 'default' | 'monospace'): 
 }
 
 /**
- * Deletes the label object.
- *
- * @param id - Label object to delete
- *
- * @remarks
- * Removes the label from `label.all()`. As in PineScript, the deleted label is `na`: its getters
- * return NaN and its setters do nothing. Deleting it twice has no effect.
- *
+ * Removes the label from the chart and from `label.all`. Afterwards its getters return NaN and its setters do
+ * nothing; deleting it again does nothing.
+ * @param id - The label to delete.
  * @example
- * ```typescript
- * const label = label.new(50, 155.5, 'Pivot');
- * label.delete(label);
- * // label.all() no longer contains it
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "Last");
+ *   if (c.i < c.n - 1) label.delete(lb); // keep only the label of the last bar
+ * });
  * ```
  */
 export function delete_label(id: Label): void {
@@ -462,15 +512,33 @@ function pointX(point: ChartPoint, xloc: 'bar_index' | 'bar_time' | 'pane'): num
 }
 
 /**
- * All live labels, in creation order (PineScript `label.all`). A new array.
+ * Returns the labels that are still on the chart, oldest first. The array is a copy.
+ * (In a script, `label.all` is read as a value, without a call.)
+ * @returns The live labels in creation order.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   if (c.i === c.n - 1) for (const lb of label.all) label.set_textcolor(lb, color.yellow);
+ * });
+ * ```
  */
 export function all(): Label[] {
   return allDrawings('label');
 }
 
 /**
- * Sets the label position from a chart point: `point.index` for `bar_index` labels, `point.time`
- * for `bar_time` labels, and `point.price`.
+ * Moves the label to a chart point: its `index` for a `xloc.bar_index` label, its `time` for a `xloc.bar_time` label
+ * (NaN when the point has none), and its `price`. Does nothing on a deleted label.
+ * @param id - The label.
+ * @param point - The new position.
+ * @returns The same label.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "Here");
+ *   label.set_point(lb, chart.point.now(c.low));
+ * });
+ * ```
  */
 export function set_point(id: Label, point: ChartPoint): Label {
   if (isDeleted(id)) return id;
@@ -480,8 +548,18 @@ export function set_point(id: Label, point: ChartPoint): Label {
 }
 
 /**
- * Sets the text formatting: `text.format_none`, `text.format_bold`, `text.format_italic`,
- * or `text.format_bold + text.format_italic`.
+ * Makes the label text bold and / or italic. Does nothing on a deleted label.
+ * @param id - The label.
+ * @param formatting - `text.format_none`, `text.format_bold`, `text.format_italic`, or
+ *   `text.format_bold + text.format_italic`.
+ * @returns The same label.
+ * @example
+ * ```js
+ * eachBar((c) => {
+ *   const lb = label.new(c.i, c.high, "Signal");
+ *   label.set_text_formatting(lb, text.format_bold);
+ * });
+ * ```
  */
 export function set_text_formatting(id: Label, formatting: number): Label {
   if (isDeleted(id)) return id;
@@ -489,6 +567,6 @@ export function set_text_formatting(id: Label, formatting: number): Label {
   return id;
 }
 
-// Alias to match PineScript API
+// Script names: label.new / label.delete
 export { new_label as new };
 export { delete_label as delete };

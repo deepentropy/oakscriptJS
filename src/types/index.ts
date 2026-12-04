@@ -355,31 +355,38 @@ export interface OHLC {
 export const na = null;
 export type na = null;
 
-/**
- * X-axis location constants
- * Used to specify whether x-coordinates are bar indices, timestamps or places on the pane
- */
+/** What the x coordinates of a drawing (label, line, box, polyline) are (`xloc` option). */
 export const xloc = {
-  /** X-coordinates are bar indices */
+  /** Bar indexes: 0 is the first bar, `bar_index` the current one (the default). */
   bar_index: 'bar_index' as const,
-  /** X-coordinates are UNIX timestamps in milliseconds */
+  /** UNIX times in milliseconds, such as `time` or `time_close`. */
   bar_time: 'bar_time' as const,
-  /** X-coordinates are percents of the pane's width: 0 left edge, 100 right edge (not a PineScript value) */
+  /** Percents of the pane's width (0 left edge, 100 right edge): the drawing stays in place while the user scrolls and zooms. */
   pane: 'pane' as const,
 };
 
 /**
- * Table position constants (PineScript `position.*`), for `table.new` and `table.set_position`
+ * Where a table sits in the pane: the first argument of `table.new()` and of `table.set_position()`
+ * (`table.new(position.top_right, 2, 3)`).
  */
 export const position = {
+  /** The top-left corner of the pane. */
   top_left: 'top_left' as const,
+  /** The middle of the top edge. */
   top_center: 'top_center' as const,
+  /** The top-right corner of the pane. */
   top_right: 'top_right' as const,
+  /** The middle of the left edge. */
   middle_left: 'middle_left' as const,
+  /** The centre of the pane. */
   middle_center: 'middle_center' as const,
+  /** The middle of the right edge. */
   middle_right: 'middle_right' as const,
+  /** The bottom-left corner of the pane. */
   bottom_left: 'bottom_left' as const,
+  /** The middle of the bottom edge. */
   bottom_center: 'bottom_center' as const,
+  /** The bottom-right corner of the pane. */
   bottom_right: 'bottom_right' as const,
 };
 
