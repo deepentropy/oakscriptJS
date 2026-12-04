@@ -3035,11 +3035,11 @@ export interface PlotShapeOptions {
   size?: MarkerSize;
   /** Display offset in bars (marker shown at bar i + offset). */
   offset?: number;
-  /** Hover tooltip (extension over PineScript, for label.new-style ports). */
+  /** Text shown when the mouse is over the marker. */
   tooltip?: string;
-  /** Draw on the main chart pane even when the script is not an overlay (PineScript `force_overlay`); default false. */
+  /** Draw on the main chart pane even when the script is not an overlay; default false. */
   force_overlay?: boolean;
-  /** False: not listed in the Style settings of the study (PineScript `editable`); default true. */
+  /** False: not listed in the Style settings of the study; default true. */
   editable?: boolean;
 }
 
@@ -3206,9 +3206,9 @@ export interface PlotArrowOptions {
   maxheight?: number;
   /** Where the arrows are shown: `display.all`, `display.none`... Default: everywhere. */
   display?: ArrowConfig['display'];
-  /** Draw on the main chart pane even when the script is not an overlay (PineScript `force_overlay`); default false. */
+  /** Draw on the main chart pane even when the script is not an overlay; default false. */
   force_overlay?: boolean;
-  /** False: not listed in the Style settings of the study (PineScript `editable`); default true. */
+  /** False: not listed in the Style settings of the study; default true. */
   editable?: boolean;
 }
 
@@ -3347,9 +3347,9 @@ export interface PlotCandleOptions {
   bordercolor?: ScriptCandleColor;
   /** Where the candles are shown: `display.all`, `display.none`... Default: everywhere. */
   display?: CandleConfig['display'];
-  /** Draw on the main chart pane even when the script is not an overlay (PineScript `force_overlay`); default false. */
+  /** Draw on the main chart pane even when the script is not an overlay; default false. */
   force_overlay?: boolean;
-  /** False: not listed in the Style settings of the study (PineScript `editable`); default true. */
+  /** False: not listed in the Style settings of the study; default true. */
   editable?: boolean;
 }
 
@@ -3358,9 +3358,9 @@ export interface PlotBarOptions {
   color?: ScriptCandleColor;
   /** Where the bars are shown: `display.all`, `display.none`... Default: everywhere. */
   display?: CandleConfig['display'];
-  /** Draw on the main chart pane even when the script is not an overlay (PineScript `force_overlay`); default false. */
+  /** Draw on the main chart pane even when the script is not an overlay; default false. */
   force_overlay?: boolean;
-  /** False: not listed in the Style settings of the study (PineScript `editable`); default true. */
+  /** False: not listed in the Style settings of the study; default true. */
   editable?: boolean;
 }
 
