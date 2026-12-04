@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.1] - 04/12/2026
+
+### Fixed
+
+- The descriptions of the script API say what each member does instead of naming another platform's language
+  (`barstate`, `syminfo`, `timeframe`, `session`, `chart`, `math.constant`, `str.tostring`...) (#218).
+
 ## [0.26.0] - 04/12/2026
 
 ### Changed
