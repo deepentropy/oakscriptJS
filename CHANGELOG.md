@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 04/12/2026
+
 ### Added
 
 - `defineIndicator(body, options?)` (`oakscriptjs/script`): a script body as a ready-to-use indicator. Its settings
