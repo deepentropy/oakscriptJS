@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 04/12/2026
+
+### Changed
+
+- `ta.ichimoku()` in scripts: the lagging span is the close, to plot with `{ offset: -displacement }`; it was the close
+  of a later bar, which a strategy could read (#217).
+- `ta.barssince()` / `ta.valuewhen()`: a condition is true where it is non-zero and not NaN, as in `iff()`; only the
+  value 1 counted (#217).
+- Scripts no longer see `math.resetRandom()` (it restarted every seeded sequence in the middle of a run) nor the test
+  helpers `polyline.clear_all()` / `polyline.reset_id_counter()` (#217).
+- Polylines default to `color.blue` (#2962FF) like the other drawings; they were #2196F3 (#217).
+- `color.from_hex()` reads 3, 4, 6 and 8 digits (an 8-digit alpha is kept unless a transparency is given) and throws a
+  `RangeError` for anything else; a short hex gave a wrong colour (#217).
+
+### Fixed
+
+- `Series.offset()` refuses a fractional or NaN offset with a clear error (#217).
+- `line.new_line()`, `label.new_label()`, `box.new_box()`, `table.new_table()`, `polyline.new_polyline()` and
+  `linefill.new_linefill()` take named arguments like `.new()` (#217).
+- `calc.percentChange()` is NaN where the earlier value is 0 (it was infinite) (#217).
+- `timeframe.info()` reads the unit-first form (`"S30"`) that `timeframe.in_seconds()` reads (#217).
+
 ## [0.25.1] - 04/12/2026
 
 ### Fixed
