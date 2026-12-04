@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.1] - 04/12/2026
+
 ### Fixed
 
 - The calendar functions (`year`, `month`, `dayofweek`, `hour`...) describe their call signatures, which the hover of a
