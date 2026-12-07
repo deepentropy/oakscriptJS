@@ -492,7 +492,7 @@ export function set_text_font_family(id: Label, font: 'default' | 'monospace'): 
 /**
  * Removes the label from the chart and from `label.all`. Afterwards its getters return NaN and its setters do
  * nothing; deleting it again does nothing.
- * @param id - The label to delete.
+ * @param id - The label to delete; na (`undefined`) deletes nothing.
  * @example
  * ```js
  * eachBar((c) => {

@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `line.delete`, `label.delete`, `box.delete`, `polyline.delete` of na delete nothing, as in PineScript
   (`var line l = na` then `line.delete(l)` on the first bar); they threw a TypeError. `linefill.delete` and
-  `table.delete` take the same path (not measured yet, #223) (#222).
+  `table.delete` of na delete nothing too, with tests (#222, #223).
 - Live charts resume a script that calls `color.when()`, `na()` or `nz()` at the top level after an `eachBar()` block,
   or in two blocks: `na()` of a number or a text was counted as a use of the drawings, so every update was a full run
   (same results; 2.7 ms to 0.5 ms per update on 10,000 bars) (#221).

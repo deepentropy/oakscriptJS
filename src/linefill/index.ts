@@ -120,7 +120,7 @@ export function set_color(id: Linefill, fillColor: color): Linefill {
 /**
  * Removes the fill from the chart and from `linefill.all`; the two lines stay. Afterwards its setters do nothing;
  * deleting it again does nothing.
- * @param id - The linefill to delete.
+ * @param id - The linefill to delete; na (`undefined`) deletes nothing.
  * @example
  * ```js
  * eachBar((c) => {

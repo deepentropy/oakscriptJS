@@ -88,7 +88,7 @@ export function new_polyline(
 
 /**
  * Removes the polyline from the chart and from `polyline.all`. Deleting it again does nothing.
- * @param id - The polyline to delete.
+ * @param id - The polyline to delete; na (`undefined`) deletes nothing.
  * @example
  * ```js
  * eachBar((c) => {

@@ -1,6 +1,7 @@
 /**
- * Deleting na (`var line l = na` then `line.delete(l)`) deletes nothing and does not stop the script (#222). Expected
- * values: PineScript, the first bars of the swap and delete scripts below (the count of live objects per bar).
+ * Deleting na (`var line l = na` then `line.delete(l)`) deletes nothing and does not stop the script (#222, #223).
+ * Expected values: PineScript, the first bars of the swap and delete scripts below (the count of live objects per bar)
+ * for lines, labels, boxes and polylines; linefills and tables follow the same rule.
  */
 import { runScript, syntheticBars } from '../skills/harness';
 
@@ -39,6 +40,31 @@ describe('*.delete(na) (#222)', () => {
 
   it.each(['line', 'label', 'box', 'polyline'])('%s: delete of na on bar 0, then every 2nd bar', (kind) => {
     expect(counts(kind, false)).toEqual([1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9]);
+  });
+
+  // linefill and table: the rule of the four kinds above (#223)
+  it('linefill: delete of na on bar 0, then the previous linefill on each bar', () => {
+    const src = `indicator("x", { overlay: true });
+const cur = varDrawing();
+plot(eachBar((c) => {
+  linefill.delete(cur.value);
+  const a = line.new(c.i, c.high, c.i + 1, c.high);
+  const b = line.new(c.i, c.low, c.i + 1, c.low);
+  cur.value = linefill.new(a, b, color.blue);
+  return linefill.all.length;
+}), "n");`;
+    expect(runScript(src, BARS).run.result.plots.plot0!.map((p) => p.value)).toEqual(BARS.map(() => 1));
+  });
+
+  it('table: delete of na on bar 0, then the previous table on each bar', () => {
+    const src = `indicator("x", { overlay: true });
+const cur = varDrawing();
+plot(eachBar(() => {
+  table.delete(cur.value);
+  cur.value = table.new(position.top_right, 1, 1);
+  return table.all.length;
+}), "n");`;
+    expect(runScript(src, BARS).run.result.plots.plot0!.map((p) => p.value)).toEqual(BARS.map(() => 1));
   });
 
   it('a deleted object and na are both na after delete', () => {

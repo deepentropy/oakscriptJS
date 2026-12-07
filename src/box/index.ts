@@ -646,7 +646,7 @@ export function set_text_font_family(id: Box, font: 'default' | 'monospace'): Bo
 /**
  * Removes the box from the chart and from `box.all`. Afterwards its getters return NaN and its setters do nothing;
  * deleting it again does nothing.
- * @param id - The box to delete.
+ * @param id - The box to delete; na (`undefined`) deletes nothing.
  * @example
  * ```js
  * eachBar((c) => {

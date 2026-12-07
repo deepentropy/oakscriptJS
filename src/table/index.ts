@@ -538,7 +538,7 @@ export function set_border_width(table_id: Table, value: Table['border_width']):
 /**
  * Removes the table from the pane and from `table.all`. Afterwards the table functions do nothing on it; deleting it
  * again does nothing.
- * @param table_id - The table to delete.
+ * @param table_id - The table to delete; na (`undefined`) deletes nothing.
  * @example
  * ```js
  * const show = input.bool(true, "Show table");

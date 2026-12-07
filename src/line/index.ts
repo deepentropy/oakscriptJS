@@ -448,7 +448,7 @@ export function set_width(id: Line, width: number): Line {
 /**
  * Removes the line from the chart and from `line.all`. The linefills that use it are deleted too.
  * Afterwards its getters return NaN and its setters do nothing; deleting it again does nothing.
- * @param id - The line to delete.
+ * @param id - The line to delete; na (`undefined`) deletes nothing.
  * @example
  * ```js
  * eachBar((c) => {
