@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Agent guide: `skills/oakscript/reference/performance.md`, how to write scripts that live charts resume
+  (`live updates: resumed`): `persist()` state, one output per `eachBar()`, drawings in one block, the full-run reasons
+  and what to write instead, with a resumed example checked by the tests. The guide's last-bar examples use
+  `c.get(barstate.islast) === 1` instead of `c.i === c.n - 1` (which live charts calculate in full) (#220).
+
 ## [0.26.2] - 04/12/2026
 
 ### Fixed

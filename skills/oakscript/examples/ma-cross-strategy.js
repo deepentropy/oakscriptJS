@@ -47,7 +47,7 @@ strategy.eachBar((c) => {
   }
 
   // Results so far, read from the order engine.
-  if (c.i === c.n - 1) {
+  if (c.get(barstate.islast) === 1) {
     const t = table.new(position.top_right, 2, 2, color.new(color.black, 20));
     table.cell(t, 0, 0, "Net profit", 0, 0, color.white);
     table.cell(t, 1, 0, str.tostring(strategy.netprofit, "#.##"), 0, 0, color.white);

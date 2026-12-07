@@ -132,7 +132,7 @@ indicators are variables: `ta.obv`, `ta.accdist`, `ta.pvt`, `ta.nvi`, `ta.pvi`, 
 
 | `c.` | Value |
 |---|---|
-| `i`, `n` | bar index (Pine `bar_index`), number of bars (`c.i === c.n - 1` is the last bar) |
+| `i`, `n` | bar index (Pine `bar_index`), number of bars (`c.i === c.n - 1` is the last bar; `c.get(barstate.islast) === 1` too, and live charts resume it) |
 | `time` | bar open time, in the unit of the bars (UNIX seconds by default) |
 | `open`, `high`, `low`, `close`, `volume` | the bar's prices |
 | `get(series, k = 0)` | `series[k]` as a number (NaN before the first bar) |
@@ -170,7 +170,8 @@ plotshape(up.and(up.offset(1).not()), "Flip up", { style: shape.circle, location
   a `persist` box outside the callback, is calculated in full on every update (same results, more time). For live
   charts, keep the state in `persist` boxes and give each output its own `eachBar` (it can read the other ones with
   `c.get()`).
-- Several outputs from one loop: push into arrays declared before the loop, then `seriesOf(array)`.
+- Several outputs from one loop: push into arrays declared before the loop, then `seriesOf(array)` (a full run on
+  every live update; for live charts, one `eachBar` per output: see [performance.md](performance.md)).
 - Plain `Math.*` is fine on numbers; Pine's `math.*` is available too (`math.max`, `math.round`...).
 - History: `c.get(x, k)` and `x.offset(k)` reach at most 5000 bars back (the built-in prices have no limit).
 - `varip(initial)` (declare it at the top level, use `.value`) keeps its value through the intrabar runs of a

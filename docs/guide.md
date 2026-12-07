@@ -496,7 +496,7 @@ marker has its character in `char` (and the shape `circle`).
 ### Candles, bars, drawings and tables
 
 ```typescript
-import { plotcandle, plotbar, label, line, box, table, position, text, eachBar, extend } from 'oakscriptjs/script';
+import { plotcandle, plotbar, label, line, box, table, position, text, eachBar, extend, barstate } from 'oakscriptjs/script';
 
 // plotcandle / plotbar: one candle / bar per bar where open, high, low and close are not na
 plotcandle(haOpen, haHigh, haLow, haClose, 'Heikin Ashi', { color: color.when(haClose.gt(haOpen), '#26A69A', '#EF5350') });
@@ -504,7 +504,7 @@ plotbar(open, high, low, close, 'OHLC', { color: '#787B86' });
 
 // drawings: the objects alive after the last bar are returned
 eachBar((c) => {
-  if (c.i === c.n - 1) {
+  if (c.get(barstate.islast) === 1) {
     label.new(c.i, c.high, 'Last', { color: '#2962FF', style: label.style_label_down, textcolor: '#FFFFFF' });
     line.new(c.i - 20, c.get(low, 20), c.i + 10, c.low, { extend: extend.right });
   }

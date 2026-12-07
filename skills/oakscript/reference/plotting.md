@@ -159,7 +159,7 @@ the price scale, and it does not change the scale of the price pane. A profile p
 indicator("Levels", { overlay: true });
 const levels = [{ price: 100, a: 40, b: 25 }, { price: 105, a: 10, b: 60 }];
 eachBar((c) => {
-  if (c.i !== c.n - 1) return;
+  if (c.get(barstate.islast) !== 1) return;
   for (const l of levels) {
     // the widest bar takes 30 % of the pane
     const a = (l.a / 60) * 30;
@@ -185,7 +185,7 @@ eachBar((c) => {
   if (!Number.isNaN(p)) {
     label.new(c.i - 5, p, str.tostring(p, "#.##"), { color: color.red, style: label.style_label_down, textcolor: color.white, size: size.small });
   }
-  if (c.i === c.n - 1) {
+  if (c.get(barstate.islast) === 1) {
     line.new(c.i - 49, c.get(hi), c.i + 10, c.get(hi), { color: color.green, style: line.style_dashed, width: 2 });
     box.new(c.i - 49, c.get(hi), c.i, c.get(lo), { border_color: color.gray, border_style: line.style_dotted, bgcolor: color.new(color.gray, 90), text: "50-bar range" });
     const t = table.new(position.bottom_right, 1, 1, color.new(color.black, 30));
@@ -230,7 +230,7 @@ eachBar((c) => {
 indicator("Logs");
 const ma = ta.sma(close, 20);
 eachBar((c) => {
-  if (c.i === c.n - 1) log.info("Last close {0}, SMA {1}", c.close, c.get(ma));
+  if (c.get(barstate.islast) === 1) log.info("Last close {0}, SMA {1}", c.close, c.get(ma));
   if (c.volume === 0) log.warning("No volume on bar {0}", c.i);
 });
 ```

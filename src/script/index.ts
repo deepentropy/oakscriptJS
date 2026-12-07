@@ -142,7 +142,7 @@ export { holdDrawing, releaseDrawing, type DrawingVariable } from '../drawing/re
  * ```js
  * const level = varDrawing();
  * eachBar((c) => {
- *   if (c.i === c.n - 1) level.value = line.new(c.i - 20, c.close, c.i, c.close, { color: color.orange });
+ *   if (c.get(barstate.islast) === 1) level.value = line.new(c.i - 20, c.close, c.i, c.close, { color: color.orange });
  * });
  * ```
  */
@@ -2029,7 +2029,8 @@ export const hlcc4 = new Series(ctxBars, (b) => (b.high + b.low + 2 * b.close) /
 export const bar_index = new Series(ctxBars, (_b, i) => i);
 bar_index.fullHistory = true;
 /**
- * Index of the last bar of the chart, the same on every bar, as a Series. In a bar loop, `c.n - 1`.
+ * Index of the last bar of the chart, the same on every bar, as a Series. In a bar loop, `c.n - 1` (a live chart
+ * calculates a script that reads it in full; for the last bar, `c.get(barstate.islast) === 1`).
  * @example
  * ```js
  * bgcolor(color.when(bar_index.gte(last_bar_index.sub(9)), color.new(color.blue, 90)), { title: "Last 10 bars" });

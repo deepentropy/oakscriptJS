@@ -88,7 +88,9 @@ plotshape(ta.crossover(close, sma), "Cross", { style: shape.triangleup, location
    `request.security("", "D", () => ta.ema(close, 20))`, never `() => myEma`.
 10. **No future bars**: offsets are 0 or positive; history reaches at most 5000 bars back.
 11. **Self-contained and fast**: no network, timers or DOM; the same bars give the same output. Hosts stop a
-    run that takes too long (seconds), so avoid nested loops over all bars.
+    run that takes too long (seconds), so avoid nested loops over all bars. On a live chart, aim for
+    `live updates: resumed` in `oakscript check` (state in `persist()` boxes, one output per `eachBar()`): see
+    [performance](reference/performance.md).
 
 ## Pine Script v6 at a glance
 
@@ -98,7 +100,7 @@ plotshape(ta.crossover(close, sma), "Cross", { style: shape.triangleup, location
 | `a + b`, `a > b`, `c ? x : y` (series) | `a.add(b)`, `a.gt(b)`, `c.iff(x, y)` |
 | `close[1]` | `close.offset(1)`; in a loop `c.get(close, 1)` |
 | `var x = 0` / `x := ...` | `const x = persist(0)` before `eachBar`, `x.value = ...` in the callback (or a `let x = 0` before `eachBar`; see reference/script-structure.md) |
-| `bar_index`, `last_bar_index` | the Series `bar_index`, `last_bar_index`; in a bar loop `c.i`, `c.n - 1` |
+| `bar_index`, `last_bar_index` | the Series `bar_index`, `last_bar_index`; in a bar loop `c.i`, `c.n - 1` (the last bar: `c.get(barstate.islast) === 1`, which live charts resume) |
 | `plot(x, "T", color=c, linewidth=2)` | `plot(x, "T", { color: c, linewidth: 2 })` |
 | `[a, b, c] = ta.macd(...)` | `const [a, b, c] = ta.macd(...)` |
 | `if cond` + `strategy.entry(...)` | `strategy.eachBar((c) => { if (c.get(cond) === 1) strategy.entry(...) })` |
@@ -157,6 +159,8 @@ Complete scripts, run by the package's CI on synthetic bars:
   supported.
 - [reference/errors.md](reference/errors.md): compiler and runtime errors, silent mistakes.
 - [reference/check.md](reference/check.md): `oakscript check`, its warnings, the spec and reference files.
+- [reference/performance.md](reference/performance.md): scripts that live charts resume (`live updates: resumed`):
+  `persist()` state, one output per `eachBar()`, drawings, `request.security`, the full-run reasons and their fixes.
 
 ## Type-checking
 
