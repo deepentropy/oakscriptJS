@@ -630,6 +630,8 @@ function registerLast<K extends DrawingKind>(bar: LastBar, kind: K, obj: Drawing
 
 /** Deletes an object (no effect when it is already deleted). */
 export function remove<K extends DrawingKind>(kind: K, obj: DrawingTypes[K]): void {
+  // deleting na (`var line l = na` then `line.delete(l)`) deletes nothing (#222)
+  if (typeof obj !== 'object' || obj === null) return;
   runHooks?.access();
   const list = live[kind];
   // from the end: an object is in the list once, and scripts mostly delete their newest objects
@@ -645,9 +647,11 @@ export function remove<K extends DrawingKind>(kind: K, obj: DrawingTypes[K]): vo
 
 /** True when the object was deleted (by `delete` or by the maximum count). */
 export function isDeleted(obj: unknown): boolean {
+  // na() of a number, a text or another object is not a use of the drawings (#221)
+  if (typeof obj !== 'object' || obj === null) return false;
   // the setters and getters of the drawing objects start here
-  runHooks?.access();
-  return typeof obj === 'object' && obj !== null && Deleted.has(obj);
+  if (registered.has(obj)) runHooks?.access();
+  return Deleted.has(obj);
 }
 
 /** The live objects of a kind, in creation order (a new array). */
