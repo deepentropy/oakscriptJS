@@ -5,9 +5,13 @@ All notable changes to OakScriptJS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.26.3] - 08/12/2026
 
 ### Fixed
+
+- Bundled apps: `linefill.new()` threw `Cannot write to private field`, and deleted drawings were not marked deleted
+  (a deleted line could still be changed). A bundler's tree-shaking removed the statements that mark a linefill and a
+  deleted object, whose constructors look free of side effects; a test bundles the package with Rollup (#224).
 
 - `line.delete`, `label.delete`, `box.delete`, `polyline.delete` of na delete nothing, as in PineScript
   (`var line l = na` then `line.delete(l)` on the first bar); they threw a TypeError. `linefill.delete` and
