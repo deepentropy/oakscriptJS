@@ -60,8 +60,10 @@ class Touched extends Stamped {
     return #touch in fill ? fill.#touch : 0;
   }
   static set(fill: Linefill, order: number): void {
-    if (!(#touch in fill)) new Touched(fill);
-    (fill as unknown as Touched).#touch = order;
+    // The construction's value is used: a bundler drops a `new` whose result is unused and whose constructor only
+    // writes to `this` (#224)
+    const stamped = #touch in fill ? (fill as unknown as Touched) : new Touched(fill);
+    stamped.#touch = order;
   }
 }
 let touchCount = 0;

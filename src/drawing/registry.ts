@@ -178,8 +178,10 @@ export class Stamped {
 class Deleted extends Stamped {
   #deleted = true;
   static mark(obj: object): void {
-    if (#deleted in obj) (obj as Deleted).#deleted = true;
-    else new Deleted(obj);
+    // The construction's value is used: a bundler drops a `new` whose result is unused and whose constructor only
+    // writes to `this` (#224)
+    const stamped = #deleted in obj ? (obj as Deleted) : new Deleted(obj);
+    stamped.#deleted = true;
   }
   static unmark(obj: object): void {
     if (#deleted in obj) (obj as Deleted).#deleted = false;

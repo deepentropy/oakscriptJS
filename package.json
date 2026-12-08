@@ -1,6 +1,6 @@
 {
   "name": "oakscriptjs",
-  "version": "0.26.2",
+  "version": "0.26.3",
   "type": "module",
   "description": "PineScript v6 compatible technical analysis library for JavaScript/TypeScript",
   "main": "./dist/cjs/index.js",
@@ -130,6 +130,7 @@
     "lightweight-charts": "^5.0.0",
     "prettier": "^3.1.1",
     "rimraf": "^6.1.0",
+    "rollup": "^4.70.0",
     "ts-jest": "^29.4.11",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.60.1"
