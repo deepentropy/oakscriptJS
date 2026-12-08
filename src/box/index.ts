@@ -395,7 +395,7 @@ export function set_rightbottom(id: Box, right: number, bottom: number): Box {
  * ```js
  * eachBar((c) => {
  *   const b = box.new(c.i - 10, c.high, c.i, c.low);
- *   box.set_xloc(b, c.time - 3600000, c.time, xloc.bar_time);
+ *   box.set_xloc(b, c.get(time) - 3600000, c.get(time), xloc.bar_time);
  * });
  * ```
  */

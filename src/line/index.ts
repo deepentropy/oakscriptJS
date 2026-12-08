@@ -356,7 +356,7 @@ export function set_xy2(id: Line, x: number, y: number): Line {
  * ```js
  * eachBar((c) => {
  *   const l = line.new(c.i - 10, c.low, c.i, c.low);
- *   line.set_xloc(l, c.time - 3600000, c.time, xloc.bar_time);
+ *   line.set_xloc(l, c.get(time) - 3600000, c.get(time), xloc.bar_time);
  * });
  * ```
  */

@@ -288,7 +288,7 @@ export function set_xy(id: Label, x: number, y: number): Label {
  * ```js
  * eachBar((c) => {
  *   const lb = label.new(c.i, c.high, "Now");
- *   label.set_xloc(lb, c.time, xloc.bar_time);
+ *   label.set_xloc(lb, c.get(time), xloc.bar_time);
  * });
  * ```
  */

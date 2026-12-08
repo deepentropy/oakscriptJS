@@ -850,7 +850,7 @@ export interface ChartPointNamespace {
    * @example
    * ```js
    * eachBar((c) => {
-   *   const points = [chart.point.from_time(c.time, c.low), chart.point.from_time(c.time, c.high)];
+   *   const points = [chart.point.from_time(c.get(time), c.low), chart.point.from_time(c.get(time), c.high)];
    *   if (c.i === c.n - 1) polyline.new(points, { xloc: xloc.bar_time });
    * });
    * ```

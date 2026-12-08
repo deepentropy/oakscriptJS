@@ -3536,7 +3536,7 @@ export interface BarContext {
   readonly i: number;
   /** Total number of bars. */
   readonly n: number;
-  /** Time of the current bar. */
+  /** Time of the current bar, in the unit of the bars (UNIX seconds on a chart); `c.get(time)` is in ms. */
   readonly time: number;
   readonly open: number;
   readonly high: number;
@@ -4860,13 +4860,13 @@ export function timestamp(first: string | number, ...rest: Array<number | undefi
 
 /**
  * Whether a time is inside a session (trading hours).
- * @param time - A time in UNIX milliseconds, e.g. `c.time` in `eachBar()`.
+ * @param time - A time in UNIX milliseconds, e.g. `c.get(time)` in `eachBar()` (`c.time` is in the unit of the bars).
  * @param session - Session hours and days: "0930-1600", "0930-1600:23456" (Monday to Friday), "1800-0500" (overnight).
  * @param timezone - Time zone of the session hours. Default: the exchange's.
  * @returns true when the time is in the session.
  * @example
  * ```js
- * const regular = eachBar((c) => inSession(c.time, "0930-1600"));
+ * const regular = eachBar((c) => inSession(c.get(time), "0930-1600"));
  * bgcolor(color.when(regular, color.new(color.blue, 92)));
  * ```
  */
