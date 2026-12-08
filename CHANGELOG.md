@@ -5,6 +5,14 @@ All notable changes to OakScriptJS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.26.4] - 08/12/2026
+
+### Fixed
+
+- API docs: the examples of `inSession`, `box/line/label.set_xloc` with `xloc.bar_time` and `chart.point.from_time`
+  passed `c.time` (the bar's own time, in seconds on a chart) where a time in ms is expected; they use `c.get(time)`,
+  and `c.time` says its unit (#225).
+
 ## [0.26.3] - 08/12/2026
 
 ### Fixed
