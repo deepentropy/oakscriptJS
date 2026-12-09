@@ -25,7 +25,7 @@ type LabelStyle = NonNullable<Label['style']>;
  * @param xloc - What the x coordinate is: `xloc.bar_index`, `xloc.bar_time` or `xloc.pane`. Default: `xloc.bar_index`.
  * @param yloc - `yloc.price` (at the point's price), `yloc.abovebar` or `yloc.belowbar` (above the high / below the
  *   low of the bar), or `yloc.pane` (the point's price is a percent of the pane's height, 0 bottom edge, 100 top
- *   edge; not a PineScript value). Default: `yloc.price`.
+ *   edge). Default: `yloc.price`.
  * @param labelColor - Colour of the label box or shape. Default: blue (#2962FF).
  * @param style - `label.style_label_down`, `label.style_label_up`, `label.style_label_left`... or a shape style
  *   (`label.style_circle`, `label.style_triangleup`...). Default: `label.style_label_down`.
@@ -74,7 +74,7 @@ export function new_label(
  * @param text - Text of the label; `\n` starts a new line. Default: "".
  * @param xloc - What the x coordinate is: `xloc.bar_index`, `xloc.bar_time` or `xloc.pane`. Default: `xloc.bar_index`.
  * @param yloc - `yloc.price` (at `y`), `yloc.abovebar` or `yloc.belowbar` (above the high / below the low of the
- *   bar), or `yloc.pane` (`y` is a percent of the pane's height, 0 bottom edge, 100 top edge; not a PineScript value).
+ *   bar), or `yloc.pane` (`y` is a percent of the pane's height, 0 bottom edge, 100 top edge).
  *   Default: `yloc.price`.
  * @param labelColor - Colour of the label box or shape. Default: blue (#2962FF).
  * @param style - `label.style_label_down`, `label.style_label_up`, `label.style_label_left`... or a shape style

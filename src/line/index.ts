@@ -33,7 +33,7 @@ type LineStyle = 'solid' | 'dotted' | 'dashed' | 'arrow_left' | 'arrow_right' | 
  * @param force_overlay - When true, the line is drawn on the price pane even if the script has its own pane.
  *   Default: false.
  * @param yloc - What the y coordinates are: `yloc.price` (prices) or `yloc.pane` (percents of the pane's height, 0
- *   bottom edge, 100 top edge: the line stays at that height while the price scale moves; not a PineScript value).
+ *   bottom edge, 100 top edge: the line stays at that height while the price scale moves).
  *   Default: `yloc.price`.
  * @returns The new line.
  * @example
@@ -74,7 +74,7 @@ export function new_line(
  * @param force_overlay - When true, the line is drawn on the price pane even if the script has its own pane.
  *   Default: false.
  * @param yloc - What the y coordinates are: `yloc.price` (prices) or `yloc.pane` (percents of the pane's height, 0
- *   bottom edge, 100 top edge: the line stays at that height while the price scale moves; not a PineScript value).
+ *   bottom edge, 100 top edge: the line stays at that height while the price scale moves).
  *   Default: `yloc.price`.
  * @returns The new line.
  * @example

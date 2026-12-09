@@ -42,7 +42,7 @@ function generateId(): string {
  * @param force_overlay - When true, the polyline is drawn on the price pane even if the script has its own pane.
  *   Default: false.
  * @param yloc - What the prices of the points are: `yloc.price` (prices) or `yloc.pane` (percents of the pane's height,
- *   0 bottom edge, 100 top edge; not a PineScript value). Default: `yloc.price`.
+ *   0 bottom edge, 100 top edge). Default: `yloc.price`.
  * @returns The new polyline.
  * @example
  * ```js

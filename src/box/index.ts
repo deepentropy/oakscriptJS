@@ -47,7 +47,7 @@ type BoxYloc = 'price' | 'pane';
  * @param text_formatting - `text.format_bold`, `text.format_italic`, their sum, or `text.format_none`.
  *   Default: `text.format_none`.
  * @param yloc - What the y coordinates are: `yloc.price` (prices) or `yloc.pane` (percents of the pane's height, 0
- *   bottom edge, 100 top edge: the box stays at that height while the price scale moves; not a PineScript value).
+ *   bottom edge, 100 top edge: the box stays at that height while the price scale moves).
  *   Default: `yloc.price`.
  * @returns The new box.
  * @example
@@ -110,7 +110,7 @@ export function new_box(
  * @param text_formatting - `text.format_bold`, `text.format_italic`, their sum, or `text.format_none`.
  *   Default: `text.format_none`.
  * @param yloc - What the y coordinates are: `yloc.price` (prices) or `yloc.pane` (percents of the pane's height, 0
- *   bottom edge, 100 top edge: the box stays at that height while the price scale moves; not a PineScript value).
+ *   bottom edge, 100 top edge: the box stays at that height while the price scale moves).
  *   Default: `yloc.price`.
  * @returns The new box.
  * @example

@@ -87,7 +87,7 @@ export const yloc = {
   /** Below the low of the bar at the label's x; the y value is not used (labels only). */
   belowbar: 'belowbar',
   /** Percents of the pane's height (0 bottom edge, 100 top edge), not prices: the drawing stays at that height while
-   *  the user scrolls and zooms the price scale. Not a PineScript value. */
+   *  the user scrolls and zooms the price scale. */
   pane: 'pane',
 } as const;
 
