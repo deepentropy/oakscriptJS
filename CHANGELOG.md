@@ -5,6 +5,20 @@ All notable changes to OakScriptJS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.0] - 09/12/2026
+
+### Added
+
+- `yloc.pane` (not in Pine): the y coordinates of a box, line, label or polyline are percents of the pane's height (0
+  bottom edge, 100 top edge), with any xloc, so a drawing stays glued to an edge of the pane while the price scale
+  moves (volume columns at the bottom of the price pane). `box.new`, `line.new` and `polyline.new` take a last optional
+  argument `yloc` (`yloc.price` or `yloc.pane`); `label.new` and `label.set_yloc` take `yloc.pane`. The drawing
+  outputs carry `yloc: 'pane'` (#226).
+
+### Fixed
+
+- `strategy(..., { scale })` is kept in the run metadata, as the scale of `indicator()` is (#226).
+
 ## [0.26.4] - 08/12/2026
 
 ### Fixed
