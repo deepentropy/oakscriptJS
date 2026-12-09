@@ -41,6 +41,8 @@ function generateId(): string {
  * @param line_width - Width of the segments in pixels; a width under 1 is drawn as 1. Default: 1.
  * @param force_overlay - When true, the polyline is drawn on the price pane even if the script has its own pane.
  *   Default: false.
+ * @param yloc - What the prices of the points are: `yloc.price` (prices) or `yloc.pane` (percents of the pane's height,
+ *   0 bottom edge, 100 top edge; not a PineScript value). Default: `yloc.price`.
  * @returns The new polyline.
  * @example
  * ```js
@@ -60,7 +62,8 @@ export function new_polyline(
   fill_color: color | null = null,
   line_style: 'solid' | 'dotted' | 'dashed' = 'solid',
   line_width: number = 1,
-  force_overlay: boolean = false
+  force_overlay: boolean = false,
+  yloc: 'price' | 'pane' = 'price'
 ): Polyline {
   // Validate line_width is positive
   if (line_width < 1) {
@@ -76,6 +79,7 @@ export function new_polyline(
     curved,
     closed,
     xloc,
+    yloc,
     line_color,
     fill_color,
     line_style,

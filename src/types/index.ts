@@ -80,6 +80,8 @@ export interface Line {
   y2: number;
   /** X-axis coordinate system */
   xloc: 'bar_index' | 'bar_time' | 'pane';
+  /** Y-axis coordinate system: prices ('price', the default when omitted) or percents of the pane's height ('pane') */
+  yloc?: 'price' | 'pane';
   /** Extension mode */
   extend: 'none' | 'left' | 'right' | 'both';
   /** Line color (stored but not used for calculations) */
@@ -109,6 +111,8 @@ export interface Box {
   bottom: number;
   /** X-axis coordinate system */
   xloc: 'bar_index' | 'bar_time' | 'pane';
+  /** Y-axis coordinate system: prices ('price', the default when omitted) or percents of the pane's height ('pane') */
+  yloc?: 'price' | 'pane';
   /** Horizontal extension mode */
   extend: 'none' | 'left' | 'right' | 'both';
   /** Border color (stored but not used for calculations) */
@@ -147,12 +151,12 @@ export interface Box {
 export interface Label {
   /** X coordinate (bar index, UNIX timestamp, or percent of the pane's width with xloc 'pane') */
   x: number;
-  /** Y coordinate (price level when yloc = 'price') */
+  /** Y coordinate (price level when yloc = 'price', percent of the pane's height when yloc = 'pane') */
   y: number;
   /** X-axis coordinate system */
   xloc: 'bar_index' | 'bar_time' | 'pane';
   /** Y-axis positioning mode */
-  yloc: 'price' | 'abovebar' | 'belowbar';
+  yloc: 'price' | 'abovebar' | 'belowbar' | 'pane';
   /** Label text content */
   text?: string;
   /** Tooltip text shown on hover */
@@ -422,6 +426,9 @@ export interface Polyline {
   readonly closed: boolean;
   /** X-coordinate mode: 'bar_index', 'bar_time' or 'pane' */
   readonly xloc: 'bar_index' | 'bar_time' | 'pane';
+  /** Y-coordinate mode: the points' prices are prices ('price', the default when omitted) or percents of the pane's
+   *  height ('pane') */
+  readonly yloc?: 'price' | 'pane';
   /** Color of line segments */
   readonly line_color: color;
   /** Fill color for closed polylines (null for no fill) */

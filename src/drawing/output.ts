@@ -7,6 +7,7 @@
  *   (see {@link barTime}); a `bar_time` x (UNIX ms, as PineScript) is converted to the unit of the bar times and the
  *   object keeps `xloc: 'bar_time'` (a renderer places a time after the last bar on the chart's own calendar); a `pane`
  *   x (percent of the pane's width) is kept in the time fields, with `xloc: 'pane'`
+ * - a `pane` y (percent of the pane's height) is kept in the price fields, with `yloc: 'pane'`
  * - an object with an `na` coordinate (or a bar index before the first bar) is not drawn, as in PineScript
  * - a property the script did not set is omitted (the renderer uses the PineScript default); a colour set to `na`
  *   is 'transparent'
@@ -58,6 +59,9 @@ type Xloc = 'bar_index' | 'bar_time' | 'pane';
 /** xloc of the result: omitted for bar indexes. */
 const xlocOut = (xloc: Xloc): 'bar_time' | 'pane' | undefined => (xloc === 'bar_time' || xloc === 'pane' ? xloc : undefined);
 
+/** yloc of a line, box or polyline: omitted for prices. */
+const ylocOut = (yloc: string | undefined): 'pane' | undefined => (yloc === 'pane' ? 'pane' : undefined);
+
 /**
  * Converts the live drawing objects of the registry. `bars` are the chart bars (their `time` in `timeUnit`, 's' by
  * default as lightweight-charts); they give the time of a bar index.
@@ -79,6 +83,7 @@ export function drawingOutputs(bars: ReadonlyArray<{ time: number }>, timeUnit: 
       time2,
       price2: l.y2,
       xloc: xlocOut(l.xloc),
+      yloc: ylocOut(l.yloc),
       color: colorOut(l.color),
       width: l.width,
       style: l.style,
@@ -90,8 +95,8 @@ export function drawingOutputs(bars: ReadonlyArray<{ time: number }>, timeUnit: 
   const labelData = (l: Label): LabelData | undefined => {
     const time = xTime(l.x, l.xloc);
     // abovebar / belowbar labels are placed at the bar, not at y; a label placed on the pane has no bar: at y
-    const yloc = l.xloc === 'pane' ? 'price' : l.yloc;
-    if (!ok(time) || (yloc === 'price' && !ok(l.y))) return undefined;
+    const yloc = l.xloc === 'pane' && l.yloc !== 'pane' ? 'price' : l.yloc;
+    if (!ok(time) || ((yloc === 'price' || yloc === 'pane') && !ok(l.y))) return undefined;
     return compact({
       time,
       price: l.y,
@@ -120,6 +125,7 @@ export function drawingOutputs(bars: ReadonlyArray<{ time: number }>, timeUnit: 
       time2,
       price2: b.bottom,
       xloc: xlocOut(b.xloc),
+      yloc: ylocOut(b.yloc),
       bgColor: colorOut(b.bgcolor),
       borderColor: colorOut(b.border_color),
       borderWidth: b.border_width,
@@ -148,6 +154,7 @@ export function drawingOutputs(bars: ReadonlyArray<{ time: number }>, timeUnit: 
     return compact({
       points,
       xloc: xlocOut(p.xloc),
+      yloc: ylocOut(p.yloc),
       curved: p.curved,
       closed: p.closed,
       lineColor: colorOut(p.line_color),

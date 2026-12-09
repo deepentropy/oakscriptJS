@@ -441,7 +441,7 @@ export interface LabelData {
    *  future bar index k bars after the last bar has the time lastTime + k * interval). 'pane': the times are percents
    *  of the pane's width (0 left edge, 100 right edge): drawn there whatever bars are in view. */
   xloc?: 'bar_time' | 'pane';
-  /** Price; not used with yloc 'abovebar' / 'belowbar' */
+  /** Price; a percent of the pane's height with yloc 'pane'; not used with yloc 'abovebar' / 'belowbar' */
   price: number;
   text: string;
   /** Background, border and arrow colour. Omitted: #2962FF (color.blue; #2196F3 in a v4 script) */
@@ -454,9 +454,10 @@ export interface LabelData {
   size?: PineSize | number;
   /**
    * PineScript yloc: 'price' (default) places the label at `price`; 'abovebar' / 'belowbar' place it above the bar
-   * high / below the bar low and ignore `price` (the renderer reads the bar at `time`).
+   * high / below the bar low and ignore `price` (the renderer reads the bar at `time`). 'pane' (not PineScript):
+   * `price` is a percent of the pane's height (0 bottom edge, 100 top edge), not part of any autoscale.
    */
-  yloc?: 'price' | 'abovebar' | 'belowbar';
+  yloc?: 'price' | 'abovebar' | 'belowbar' | 'pane';
   /** Omitted: 'center' */
   textAlign?: 'left' | 'center' | 'right';
   tooltip?: string;
@@ -480,6 +481,9 @@ export interface LineDrawingData {
    *  future bar index k bars after the last bar has the time lastTime + k * interval). 'pane': the times are percents
    *  of the pane's width (0 left edge, 100 right edge): drawn there whatever bars are in view. */
   xloc?: 'bar_time' | 'pane';
+  /** 'pane': the prices are percents of the pane's height (0 bottom edge, 100 top edge), not prices: drawn at that
+   *  height whatever the price scale shows, and not part of any autoscale. Omitted: prices. */
+  yloc?: 'pane';
   /** Omitted: #2962FF (color.blue; #2196F3 in a v4 script) */
   color?: string;
   /** Omitted: 1. A width of 0 is kept (PineScript `width = 0`) */
@@ -504,6 +508,9 @@ export interface BoxData {
    *  future bar index k bars after the last bar has the time lastTime + k * interval). 'pane': the times are percents
    *  of the pane's width (0 left edge, 100 right edge): drawn there whatever bars are in view. */
   xloc?: 'bar_time' | 'pane';
+  /** 'pane': the prices are percents of the pane's height (0 bottom edge, 100 top edge), not prices: drawn at that
+   *  height whatever the price scale shows, and not part of any autoscale. Omitted: prices. */
+  yloc?: 'pane';
   /** Omitted: #2962FF (color.blue; #2196F3 in a v4 script) */
   bgColor?: string;
   /** Omitted: #2962FF (color.blue; #2196F3 in a v4 script) */
@@ -550,6 +557,9 @@ export interface PolylineData {
    *  future bar index k bars after the last bar has the time lastTime + k * interval). 'pane': the times are percents
    *  of the pane's width (0 left edge, 100 right edge): drawn there whatever bars are in view. */
   xloc?: 'bar_time' | 'pane';
+  /** 'pane': the prices are percents of the pane's height (0 bottom edge, 100 top edge), not prices: drawn at that
+   *  height whatever the price scale shows, and not part of any autoscale. Omitted: prices. */
+  yloc?: 'pane';
   /** Curved segments between the points */
   curved?: boolean;
   /** The last point is connected to the first */

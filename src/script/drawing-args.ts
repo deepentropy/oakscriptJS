@@ -18,17 +18,19 @@ export const DRAWING_PARAMETERS: Record<string, { coords: readonly string[]; poi
     point: ['point', 'text', 'xloc', 'yloc', 'color', 'style', 'textcolor', 'size', 'textalign', 'tooltip', 'text_font_family', 'force_overlay', 'text_formatting'],
   },
   'line.new': {
-    coords: ['x1', 'y1', 'x2', 'y2', 'xloc', 'extend', 'color', 'style', 'width', 'force_overlay'],
-    point: ['first_point', 'second_point', 'xloc', 'extend', 'color', 'style', 'width', 'force_overlay'],
+    coords: ['x1', 'y1', 'x2', 'y2', 'xloc', 'extend', 'color', 'style', 'width', 'force_overlay', 'yloc'],
+    point: ['first_point', 'second_point', 'xloc', 'extend', 'color', 'style', 'width', 'force_overlay', 'yloc'],
   },
   'box.new': {
     coords: [
       'left', 'top', 'right', 'bottom', 'border_color', 'border_width', 'border_style', 'extend', 'xloc', 'bgcolor', 'text',
       'text_size', 'text_color', 'text_halign', 'text_valign', 'text_wrap', 'text_font_family', 'force_overlay', 'text_formatting',
+      'yloc',
     ],
     point: [
       'top_left', 'bottom_right', 'border_color', 'border_width', 'border_style', 'extend', 'xloc', 'bgcolor', 'text',
       'text_size', 'text_color', 'text_halign', 'text_valign', 'text_wrap', 'text_font_family', 'force_overlay', 'text_formatting',
+      'yloc',
     ],
   },
   'table.new': {
@@ -41,7 +43,7 @@ export const DRAWING_PARAMETERS: Record<string, { coords: readonly string[]; poi
     ],
   },
   'polyline.new': {
-    coords: ['points', 'curved', 'closed', 'xloc', 'line_color', 'fill_color', 'line_style', 'line_width', 'force_overlay'],
+    coords: ['points', 'curved', 'closed', 'xloc', 'line_color', 'fill_color', 'line_style', 'line_width', 'force_overlay', 'yloc'],
   },
   'linefill.new': { coords: ['line1', 'line2', 'color'] },
 };

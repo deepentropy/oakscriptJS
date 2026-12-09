@@ -300,7 +300,7 @@ interface Collector {
   overlay: boolean;
   precision?: number;
   format?: string;
-  /** indicator(..., { scale }): the price scale the script uses. */
+  /** indicator(..., { scale }) / strategy(..., { scale }): the price scale the script uses. */
   scale?: 'right' | 'left' | 'none';
   inputValues: Record<string, unknown>;
   inputConfig: InputConfig[];
@@ -3848,6 +3848,7 @@ function declareStrategy(title: string, options: StrategyOptions = {}): void {
   c.overlay = options.overlay ?? false;
   c.precision = options.precision;
   c.format = options.format;
+  c.scale = options.scale === 'right' || options.scale === 'left' || options.scale === 'none' ? options.scale : undefined;
   setDrawingLimits({
     line: options.max_lines_count,
     label: options.max_labels_count,
@@ -5673,7 +5674,7 @@ export interface LabelNewArgs {
   point?: ChartPoint;
   text?: string;
   xloc?: 'bar_index' | 'bar_time' | 'pane';
-  yloc?: 'price' | 'abovebar' | 'belowbar';
+  yloc?: 'price' | 'abovebar' | 'belowbar' | 'pane';
   color?: Colour;
   style?: NonNullable<Label['style']>;
   textcolor?: Colour;
@@ -5699,6 +5700,7 @@ export interface LineNewArgs {
   style?: 'solid' | 'dotted' | 'dashed' | 'arrow_left' | 'arrow_right' | 'arrow_both';
   width?: Numeric;
   force_overlay?: boolean;
+  yloc?: 'price' | 'pane';
 }
 
 /** Named arguments of `box.new`. */
@@ -5724,6 +5726,7 @@ export interface BoxNewArgs {
   text_font_family?: 'default' | 'monospace';
   force_overlay?: boolean;
   text_formatting?: number;
+  yloc?: 'price' | 'pane';
 }
 
 /** Named arguments of `table.new`. */
@@ -5768,6 +5771,7 @@ export interface PolylineNewArgs {
   line_style?: 'solid' | 'dotted' | 'dashed';
   line_width?: number;
   force_overlay?: boolean;
+  yloc?: 'price' | 'pane';
 }
 
 /** Named arguments of `linefill.new`. */

@@ -138,12 +138,12 @@ closest names. In the loop, a Series argument is its value on the current bar: `
 
 | Call | Arguments |
 |---|---|
-| `label.new` | `x, y, text, xloc (xloc.bar_index / xloc.bar_time / xloc.pane), yloc (yloc.price / yloc.abovebar / yloc.belowbar), color, style, textcolor, size, textalign, tooltip, text_font_family, force_overlay, text_formatting` |
-| `line.new` | `x1, y1, x2, y2, xloc, extend (extend.none / left / right / both), color, style (line.style_solid / dashed / dotted / arrow_left / arrow_right / arrow_both), width, force_overlay` |
-| `box.new` | `left, top, right, bottom, border_color, border_width, border_style, extend, xloc, bgcolor, text, text_size, text_color, text_halign, text_valign, text_wrap, text_font_family, force_overlay, text_formatting` |
+| `label.new` | `x, y, text, xloc (xloc.bar_index / xloc.bar_time / xloc.pane), yloc (yloc.price / yloc.abovebar / yloc.belowbar / yloc.pane), color, style, textcolor, size, textalign, tooltip, text_font_family, force_overlay, text_formatting` |
+| `line.new` | `x1, y1, x2, y2, xloc, extend (extend.none / left / right / both), color, style (line.style_solid / dashed / dotted / arrow_left / arrow_right / arrow_both), width, force_overlay, yloc (yloc.price / yloc.pane)` |
+| `box.new` | `left, top, right, bottom, border_color, border_width, border_style, extend, xloc, bgcolor, text, text_size, text_color, text_halign, text_valign, text_wrap, text_font_family, force_overlay, text_formatting, yloc (yloc.price / yloc.pane)` |
 | `table.new` | `position, columns, rows, bgcolor, frame_color, frame_width, border_color, border_width` |
 | `table.cell` | `table_id, column, row, text, width, height, text_color, text_halign, text_valign, text_size, bgcolor, tooltip, text_font_family, text_formatting` |
-| `polyline.new` | `points (chart.point.from_index(i, price)...), curved, closed, xloc, line_color, fill_color, line_style, line_width` |
+| `polyline.new` | `points (chart.point.from_index(i, price)...), curved, closed, xloc, line_color, fill_color, line_style, line_width, force_overlay, yloc (yloc.price / yloc.pane)` |
 | `linefill.new` | `line1, line2, color` |
 
 Label styles: `label.style_label_down`, `label.style_label_up`, `label.style_label_left`, `label.style_label_right`,
@@ -168,6 +168,20 @@ eachBar((c) => {
     box.new(100 - a - b, l.price + 1, 100 - a, l.price - 1, { xloc: xloc.pane, bgcolor: "#F2364580", border_width: 0 });
   }
   line.new(0, c.close, 100, c.close, { xloc: xloc.pane, style: line.style_dashed });
+});
+```
+
+`yloc.pane` (not in Pine): the y coordinates are percents of the pane's height, 0 the bottom edge and 100 the top one
+(the `price` of a point), with any xloc. The drawing keeps its height while the user scrolls the price scale or zooms
+it, and it is left out of the autoscale. Volume columns in the bottom fifth of the price pane:
+
+```js
+indicator("Volume at the bottom", { overlay: true, max_lines_count: 500 });
+const top = ta.highest(volume, 100);
+eachBar((c) => {
+  if (c.i < c.n - 100) return;
+  const h = (c.volume / c.get(top)) * 20;
+  line.new(c.i, 0, c.i, h, { yloc: yloc.pane, width: 3, color: c.close >= c.open ? "#22AB9480" : "#F2364580" });
 });
 ```
 

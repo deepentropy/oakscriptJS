@@ -4,7 +4,8 @@
  * @remarks
  * A box is a rectangle between two x coordinates (left, right) and two prices (top, bottom), with an optional text
  * inside. Its x coordinates are bar indexes (`xloc.bar_index`, the default), UNIX times in ms (`xloc.bar_time`) or
- * percents of the pane's width (`xloc.pane`). The getters (`box.get_top()`...) let a script test whether the price
+ * percents of the pane's width (`xloc.pane`); its top and bottom are prices, or percents of the pane's height
+ * (`yloc.pane`). The getters (`box.get_top()`...) let a script test whether the price
  * entered or left a zone: gaps, ranges, supply and demand areas.
  *
  * @version 6
@@ -15,6 +16,7 @@ import type { ChartPoint, Box, color } from '../types/index.js';
 
 type BoxXloc = 'bar_index' | 'bar_time' | 'pane';
 type BoxExtend = 'none' | 'left' | 'right' | 'both';
+type BoxYloc = 'price' | 'pane';
 
 /**
  * Draws a box between two chart points and returns its handle, to change or delete it later.
@@ -44,6 +46,9 @@ type BoxExtend = 'none' | 'left' | 'right' | 'both';
  *   Default: false.
  * @param text_formatting - `text.format_bold`, `text.format_italic`, their sum, or `text.format_none`.
  *   Default: `text.format_none`.
+ * @param yloc - What the y coordinates are: `yloc.price` (prices) or `yloc.pane` (percents of the pane's height, 0
+ *   bottom edge, 100 top edge: the box stays at that height while the price scale moves; not a PineScript value).
+ *   Default: `yloc.price`.
  * @returns The new box.
  * @example
  * ```js
@@ -69,7 +74,8 @@ export function new_box(
   text_wrap?: 'none' | 'auto',
   text_font_family?: 'default' | 'monospace',
   force_overlay?: boolean,
-  text_formatting?: number
+  text_formatting?: number,
+  yloc?: BoxYloc
 ): Box;
 /**
  * Draws a box from its left, top, right and bottom and returns its handle, to change or delete it later.
@@ -103,6 +109,9 @@ export function new_box(
  *   Default: false.
  * @param text_formatting - `text.format_bold`, `text.format_italic`, their sum, or `text.format_none`.
  *   Default: `text.format_none`.
+ * @param yloc - What the y coordinates are: `yloc.price` (prices) or `yloc.pane` (percents of the pane's height, 0
+ *   bottom edge, 100 top edge: the box stays at that height while the price scale moves; not a PineScript value).
+ *   Default: `yloc.price`.
  * @returns The new box.
  * @example
  * ```js
@@ -130,7 +139,8 @@ export function new_box(
   text_wrap?: 'none' | 'auto',
   text_font_family?: 'default' | 'monospace',
   force_overlay?: boolean,
-  text_formatting?: number
+  text_formatting?: number,
+  yloc?: BoxYloc
 ): Box;
 export function new_box(...args: unknown[]): Box {
   let left: number, top: number, right: number, bottom: number, rest: unknown[];
@@ -143,10 +153,10 @@ export function new_box(...args: unknown[]): Box {
     rest = args.slice(4);
   }
   const [border_color, border_width, border_style, extend, xloc, bgcolor, text, text_size, text_color,
-    text_halign, text_valign, text_wrap, text_font_family, force_overlay, text_formatting] = rest as [
+    text_halign, text_valign, text_wrap, text_font_family, force_overlay, text_formatting, yloc] = rest as [
     color?, number?, ('solid' | 'dotted' | 'dashed')?, BoxExtend?, BoxXloc?, color?, string?,
     (string | number)?, color?, ('left' | 'center' | 'right')?, ('top' | 'center' | 'bottom')?,
-    ('none' | 'auto')?, ('default' | 'monospace')?, boolean?, number?,
+    ('none' | 'auto')?, ('default' | 'monospace')?, boolean?, number?, BoxYloc?,
   ];
   left = checkBarIndex('box.new', 'left', left, xloc);
   right = checkBarIndex('box.new', 'right', right, xloc);
@@ -156,6 +166,7 @@ export function new_box(...args: unknown[]): Box {
     right,
     bottom,
     xloc: xloc ?? 'bar_index',
+    yloc: yloc ?? 'price',
     extend: extend ?? 'none',
     border_color,
     border_width: border_width ?? 1,

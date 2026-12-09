@@ -14,6 +14,7 @@ import type { ChartPoint, Line, color } from '../types/index.js';
 
 type LineXloc = 'bar_index' | 'bar_time' | 'pane';
 type LineExtend = 'none' | 'left' | 'right' | 'both';
+type LineYloc = 'price' | 'pane';
 type LineStyle = 'solid' | 'dotted' | 'dashed' | 'arrow_left' | 'arrow_right' | 'arrow_both';
 
 /**
@@ -31,6 +32,9 @@ type LineStyle = 'solid' | 'dotted' | 'dashed' | 'arrow_left' | 'arrow_right' | 
  * @param width - Line width in pixels. Default: 1.
  * @param force_overlay - When true, the line is drawn on the price pane even if the script has its own pane.
  *   Default: false.
+ * @param yloc - What the y coordinates are: `yloc.price` (prices) or `yloc.pane` (percents of the pane's height, 0
+ *   bottom edge, 100 top edge: the line stays at that height while the price scale moves; not a PineScript value).
+ *   Default: `yloc.price`.
  * @returns The new line.
  * @example
  * ```js
@@ -47,7 +51,8 @@ export function new_line(
   lineColor?: color,
   style?: LineStyle,
   width?: number,
-  force_overlay?: boolean
+  force_overlay?: boolean,
+  yloc?: LineYloc
 ): Line;
 /**
  * Draws a line from (x1, y1) to (x2, y2) and returns its handle, to change or delete it later.
@@ -68,6 +73,9 @@ export function new_line(
  * @param width - Line width in pixels. Default: 1.
  * @param force_overlay - When true, the line is drawn on the price pane even if the script has its own pane.
  *   Default: false.
+ * @param yloc - What the y coordinates are: `yloc.price` (prices) or `yloc.pane` (percents of the pane's height, 0
+ *   bottom edge, 100 top edge: the line stays at that height while the price scale moves; not a PineScript value).
+ *   Default: `yloc.price`.
  * @returns The new line.
  * @example
  * ```js
@@ -86,7 +94,8 @@ export function new_line(
   lineColor?: color,
   style?: LineStyle,
   width?: number,
-  force_overlay?: boolean
+  force_overlay?: boolean,
+  yloc?: LineYloc
 ): Line;
 export function new_line(...args: unknown[]): Line {
   let x1: number, y1: number, x2: number, y2: number, rest: unknown[];
@@ -98,8 +107,8 @@ export function new_line(...args: unknown[]): Line {
     [x1, y1, x2, y2] = args as [number, number, number, number];
     rest = args.slice(4);
   }
-  const [xloc, extend, lineColor, style, width, force_overlay] = rest as [
-    LineXloc?, LineExtend?, color?, LineStyle?, number?, boolean?,
+  const [xloc, extend, lineColor, style, width, force_overlay, yloc] = rest as [
+    LineXloc?, LineExtend?, color?, LineStyle?, number?, boolean?, LineYloc?,
   ];
   x1 = checkBarIndex('line.new', 'x1', x1, xloc);
   x2 = checkBarIndex('line.new', 'x2', x2, xloc);
@@ -109,6 +118,7 @@ export function new_line(...args: unknown[]): Line {
     x2,
     y2,
     xloc: xloc ?? 'bar_index',
+    yloc: yloc ?? 'price',
     extend: extend ?? 'none',
     color: lineColor,
     style: style || 'solid',

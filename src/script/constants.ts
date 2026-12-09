@@ -75,14 +75,20 @@ export const xloc = {
   pane: 'pane',
 } as const;
 
-/** Vertical placement of a label (`label.new(..., { yloc })`). */
+/**
+ * Vertical placement of a drawing (`label.new(..., { yloc })`; `line.new`, `box.new` and `polyline.new` take
+ * `yloc.price` or `yloc.pane`).
+ */
 export const yloc = {
-  /** At the y value given to the label (the default). */
+  /** At the y value given to the drawing, a price (the default). */
   price: 'price',
-  /** Above the high of the bar at the label's x; the y value is not used. */
+  /** Above the high of the bar at the label's x; the y value is not used (labels only). */
   abovebar: 'abovebar',
-  /** Below the low of the bar at the label's x; the y value is not used. */
+  /** Below the low of the bar at the label's x; the y value is not used (labels only). */
   belowbar: 'belowbar',
+  /** Percents of the pane's height (0 bottom edge, 100 top edge), not prices: the drawing stays at that height while
+   *  the user scrolls and zooms the price scale. Not a PineScript value. */
+  pane: 'pane',
 } as const;
 
 /** How far a line (or a box's top and bottom) is drawn past its two points (`extend` option). */

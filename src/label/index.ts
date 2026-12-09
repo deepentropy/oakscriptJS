@@ -3,8 +3,8 @@
  *
  * @remarks
  * A label is a text box or a shape at one point of the chart: a bar index (`xloc.bar_index`, the default), a UNIX
- * time in ms (`xloc.bar_time`) or a percent of the pane's width (`xloc.pane`), and a price, or above / below the bar
- * with `yloc.abovebar` / `yloc.belowbar`.
+ * time in ms (`xloc.bar_time`) or a percent of the pane's width (`xloc.pane`), and a price, a percent of the pane's
+ * height (`yloc.pane`), or above / below the bar with `yloc.abovebar` / `yloc.belowbar`.
  *
  * @version 6
  */
@@ -13,7 +13,7 @@ import { all as allDrawings, checkBarIndex, isDeleted, register, remove } from '
 import type { ChartPoint, Label, color } from '../types/index.js';
 
 type LabelXloc = 'bar_index' | 'bar_time' | 'pane';
-type LabelYloc = 'price' | 'abovebar' | 'belowbar';
+type LabelYloc = 'price' | 'abovebar' | 'belowbar' | 'pane';
 type LabelStyle = NonNullable<Label['style']>;
 
 /**
@@ -24,7 +24,8 @@ type LabelStyle = NonNullable<Label['style']>;
  * @param text - Text of the label; `\n` starts a new line. Default: "".
  * @param xloc - What the x coordinate is: `xloc.bar_index`, `xloc.bar_time` or `xloc.pane`. Default: `xloc.bar_index`.
  * @param yloc - `yloc.price` (at the point's price), `yloc.abovebar` or `yloc.belowbar` (above the high / below the
- *   low of the bar). Default: `yloc.price`.
+ *   low of the bar), or `yloc.pane` (the point's price is a percent of the pane's height, 0 bottom edge, 100 top
+ *   edge; not a PineScript value). Default: `yloc.price`.
  * @param labelColor - Colour of the label box or shape. Default: blue (#2962FF).
  * @param style - `label.style_label_down`, `label.style_label_up`, `label.style_label_left`... or a shape style
  *   (`label.style_circle`, `label.style_triangleup`...). Default: `label.style_label_down`.
@@ -68,11 +69,13 @@ export function new_label(
  * an object after the coordinates. A bar index x is rounded down. Labels above `max_labels_count` (default 50) are
  * deleted oldest first.
  * @param x - A bar index, a UNIX time in ms (`xloc.bar_time`) or a percent of the pane's width (`xloc.pane`).
- * @param y - Price of the label (not used with `yloc.abovebar` / `yloc.belowbar`).
+ * @param y - Price of the label (a percent of the pane's height with `yloc.pane`; not used with `yloc.abovebar` /
+ *   `yloc.belowbar`).
  * @param text - Text of the label; `\n` starts a new line. Default: "".
  * @param xloc - What the x coordinate is: `xloc.bar_index`, `xloc.bar_time` or `xloc.pane`. Default: `xloc.bar_index`.
  * @param yloc - `yloc.price` (at `y`), `yloc.abovebar` or `yloc.belowbar` (above the high / below the low of the
- *   bar). Default: `yloc.price`.
+ *   bar), or `yloc.pane` (`y` is a percent of the pane's height, 0 bottom edge, 100 top edge; not a PineScript value).
+ *   Default: `yloc.price`.
  * @param labelColor - Colour of the label box or shape. Default: blue (#2962FF).
  * @param style - `label.style_label_down`, `label.style_label_up`, `label.style_label_left`... or a shape style
  *   (`label.style_circle`, `label.style_triangleup`...). Default: `label.style_label_down`.
@@ -302,8 +305,8 @@ export function set_xloc(id: Label, x: number, xloc: 'bar_index' | 'bar_time' | 
 /**
  * Sets how the label is placed vertically. Does nothing on a deleted label.
  * @param id - The label.
- * @param yloc - `yloc.price` (at the label's price), `yloc.abovebar` (above the bar's high) or `yloc.belowbar`
- *   (below the bar's low).
+ * @param yloc - `yloc.price` (at the label's price), `yloc.abovebar` (above the bar's high), `yloc.belowbar`
+ *   (below the bar's low) or `yloc.pane` (its y is a percent of the pane's height, 0 bottom edge, 100 top edge).
  * @returns The same label.
  * @example
  * ```js
@@ -313,7 +316,7 @@ export function set_xloc(id: Label, x: number, xloc: 'bar_index' | 'bar_time' | 
  * });
  * ```
  */
-export function set_yloc(id: Label, yloc: 'price' | 'abovebar' | 'belowbar'): Label {
+export function set_yloc(id: Label, yloc: LabelYloc): Label {
   if (isDeleted(id)) return id;
   id.yloc = yloc;
   return id;
