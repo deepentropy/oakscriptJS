@@ -1,6 +1,6 @@
 /**
  * Drawings placed on the pane's height (yloc.pane, #226): their prices are percents of the pane's height. strategy()
- * keeps its scale as indicator() does.
+ * keeps its scale as indicator() does; both keep their scale_margins (#228).
  */
 import {
   box,
@@ -86,5 +86,20 @@ describe('declared scale', () => {
     expect(i.metadata.scale).toBe('none');
     const d = executeScript(() => { strategy('s', { overlay: true }); }, bars(2));
     expect(d.metadata).not.toHaveProperty('scale');
+  });
+
+  it('scale_margins: kept as fractions of the pane, a side not given left out (#228)', () => {
+    const i = executeScript(() => { indicator('i', { overlay: true, scale: 'none', scale_margins: { top: 75, bottom: 0 } }); }, bars(2));
+    expect(i.metadata.scaleMargins).toEqual({ top: 0.75, bottom: 0 });
+    const s = executeScript(() => { strategy('s', { overlay: true, scale: 'none', scale_margins: { bottom: 5 } }); }, bars(2));
+    expect(s.metadata.scaleMargins).toEqual({ bottom: 0.05 });
+    const d = executeScript(() => { indicator('d', { overlay: true }); }, bars(2));
+    expect(d.metadata).not.toHaveProperty('scaleMargins');
+  });
+
+  it('scale_margins: a side out of 0..100 or both sides over the pane is an error', () => {
+    expect(() => executeScript(() => { indicator('i', { scale_margins: { top: 120 } }); }, bars(2))).toThrow(/scale_margins.top/);
+    expect(() => executeScript(() => { indicator('i', { scale_margins: { bottom: -1 } }); }, bars(2))).toThrow(/scale_margins.bottom/);
+    expect(() => executeScript(() => { indicator('i', { scale_margins: { top: 60, bottom: 40 } }); }, bars(2))).toThrow(/under 100/);
   });
 });

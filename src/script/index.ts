@@ -207,6 +207,9 @@ export interface ScriptRunResult {
     precision?: number;
     format?: string;
     scale?: 'right' | 'left' | 'none';
+    /** indicator / strategy `scale_margins` when the script gives them (not PineScript): fractions of the pane's
+     *  height (0.75 = 75%), a side not given left out. */
+    scaleMargins?: { top?: number; bottom?: number };
     /** indicator(..., { pane }) when the script gives it (not PineScript); `overlay` is the pane it gave. */
     pane?: 'price' | 'separate' | 'auto';
   };
@@ -302,6 +305,8 @@ interface Collector {
   format?: string;
   /** indicator(..., { scale }) / strategy(..., { scale }): the price scale the script uses. */
   scale?: 'right' | 'left' | 'none';
+  /** indicator / strategy `scale_margins`, in fractions of the pane's height. */
+  scaleMargins?: { top?: number; bottom?: number };
   inputValues: Record<string, unknown>;
   inputConfig: InputConfig[];
   inputIds: Set<string>;
@@ -769,6 +774,7 @@ function runBody(
         precision: c.precision,
         format: c.format,
         ...(c.scale ? { scale: c.scale } : {}),
+        ...(c.scaleMargins ? { scaleMargins: c.scaleMargins } : {}),
         ...(c.pane ? { pane: c.pane } : {}),
       },
       inputConfig: c.inputConfig,
@@ -1409,6 +1415,37 @@ export function persist<T>(initial: T): PersistVariable<T> {
 
 // ── Declarations ─────────────────────────────────────────────────────────────
 
+/**
+ * Margins of a script on no scale (`scale.none`) over the price series (not in PineScript): percents of the pane's
+ * height left empty above and below its values, as the built-in Volume keeps its columns in the bottom quarter
+ * (`{ top: 75, bottom: 0 }`). Without them, the pane's margins. Each side 0 to 100, together under 100.
+ */
+export interface ScaleMargins {
+  /** Percent of the pane's height above the highest value. Default: the pane's top margin. */
+  top?: number;
+  /** Percent of the pane's height below the lowest value. Default: the pane's bottom margin. */
+  bottom?: number;
+}
+
+/** The checked margins of a declaration (fractions of the pane's height), or undefined when not given. */
+function declaredMargins(caller: string, m: ScaleMargins | undefined): { top?: number; bottom?: number } | undefined {
+  if (m === undefined || m === null) return undefined;
+  if (typeof m !== 'object') throw new ScriptError(`${caller}: scale_margins is { top, bottom }, got ${shown(m)}.`);
+  const side = (name: 'top' | 'bottom'): number | undefined => {
+    const v = m[name];
+    if (v === undefined) return undefined;
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 100) {
+      throw new ScriptError(`${caller}: scale_margins.${name} is a percent from 0 to 100, got ${shown(v)}.`);
+    }
+    return v / 100;
+  };
+  const top = side('top');
+  const bottom = side('bottom');
+  if ((top ?? 0) + (bottom ?? 0) >= 1) throw new ScriptError(`${caller}: scale_margins top and bottom together are under 100.`);
+  if (top === undefined && bottom === undefined) return undefined;
+  return { ...(top !== undefined ? { top } : {}), ...(bottom !== undefined ? { bottom } : {}) };
+}
+
 /** Options of {@link indicator}. */
 export interface IndicatorOptions {
   /** Short name shown in the chart legend. Default: the title. */
@@ -1421,6 +1458,8 @@ export interface IndicatorOptions {
   format?: string;
   /** The price scale the script uses: `scale.right`, `scale.left` or `scale.none`. Default: the host's choice. */
   scale?: 'right' | 'left' | 'none';
+  /** Not in PineScript: {@link ScaleMargins}. */
+  scale_margins?: ScaleMargins;
   /** Most lines kept alive; above it the oldest are deleted (a few more may stay for a moment). Default: 50. */
   max_lines_count?: number;
   /** Most labels kept alive; above it the oldest are deleted. Default: 50. */
@@ -1466,6 +1505,7 @@ export function indicator(title: string, options: IndicatorOptions = {}): void {
   c.precision = options.precision;
   c.format = options.format;
   c.scale = options.scale;
+  c.scaleMargins = declaredMargins('indicator()', options.scale_margins);
   setDrawingLimits({
     line: options.max_lines_count,
     label: options.max_labels_count,
@@ -3849,6 +3889,7 @@ function declareStrategy(title: string, options: StrategyOptions = {}): void {
   c.precision = options.precision;
   c.format = options.format;
   c.scale = options.scale === 'right' || options.scale === 'left' || options.scale === 'none' ? options.scale : undefined;
+  c.scaleMargins = declaredMargins('strategy()', options.scale_margins);
   setDrawingLimits({
     line: options.max_lines_count,
     label: options.max_labels_count,
