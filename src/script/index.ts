@@ -207,7 +207,7 @@ export interface ScriptRunResult {
     precision?: number;
     format?: string;
     scale?: 'right' | 'left' | 'none';
-    /** indicator / strategy `scale_margins` when the script gives them (not PineScript): fractions of the pane's
+    /** indicator / strategy `scale_margins` when the script gives them: fractions of the pane's
      *  height (0.75 = 75%), a side not given left out. */
     scaleMargins?: { top?: number; bottom?: number };
     /** indicator(..., { pane }) when the script gives it (not PineScript); `overlay` is the pane it gave. */
@@ -1416,7 +1416,7 @@ export function persist<T>(initial: T): PersistVariable<T> {
 // ── Declarations ─────────────────────────────────────────────────────────────
 
 /**
- * Margins of a script on no scale (`scale.none`) over the price series (not in PineScript): percents of the pane's
+ * Margins of a script on no scale (`scale.none`) over the price series: percents of the pane's
  * height left empty above and below its values, as the built-in Volume keeps its columns in the bottom quarter
  * (`{ top: 75, bottom: 0 }`). Without them, the pane's margins. Each side 0 to 100, together under 100.
  */
@@ -1458,7 +1458,7 @@ export interface IndicatorOptions {
   format?: string;
   /** The price scale the script uses: `scale.right`, `scale.left` or `scale.none`. Default: the host's choice. */
   scale?: 'right' | 'left' | 'none';
-  /** Not in PineScript: {@link ScaleMargins}. */
+  /** Margins of the script's scale when it is on no scale over the price series: {@link ScaleMargins}. Default: the pane's. */
   scale_margins?: ScaleMargins;
   /** Most lines kept alive; above it the oldest are deleted (a few more may stay for a moment). Default: 50. */
   max_lines_count?: number;

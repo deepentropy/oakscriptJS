@@ -45,8 +45,8 @@ export interface StrategyOptions {
   precision?: number;
   /** Price scale the strategy uses: `scale.right`, `scale.left` or `scale.none`. */
   scale?: string;
-  /** Not in PineScript: percents of the pane's height left empty above and below the values of a strategy on no
-   *  scale over the price series (`{ top: 75, bottom: 0 }`). Default: the pane's margins. */
+  /** Percents of the pane's height left empty above and below the values of a strategy on no scale over the price
+   *  series (`{ top: 75, bottom: 0 }`). Default: the pane's margins. */
   scale_margins?: { top?: number; bottom?: number };
   /** Most entries allowed in the same direction; 0 and 1 both allow one. Default: 0. */
   pyramiding?: number;
