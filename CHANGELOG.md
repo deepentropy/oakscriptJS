@@ -5,6 +5,15 @@ All notable changes to OakScriptJS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.2] - 13/12/2026
+
+### Fixed
+
+- `barstate.*` and `session.*` flags are made once per run instead of on each read: a bar loop that reads one on every
+  bar (`c.get(barstate.islast)`) no longer takes a time growing with the square of the bars, which stopped scripts on
+  long 1-minute charts (#230).
+- The `str` doc example reads `c.get(barstate.islast) === 1` (`if (barstate.islast)` is always true: it is a series).
+
 ## [0.28.1] - 11/12/2026
 
 ### Fixed

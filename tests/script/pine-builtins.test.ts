@@ -12,6 +12,8 @@ import {
   plotarrow,
   barcolor,
   barstate,
+  session,
+  eachBar,
   ta,
   color,
   close,
@@ -67,6 +69,37 @@ describe('barstate', () => {
     expect(f.isnew).toEqual([1, 1, 1, 1, 1, 0]);
     expect(f.isconfirmed).toEqual([1, 1, 1, 1, 1, 0]);
     expect(f.islastconfirmedhistory).toEqual([0, 0, 0, 0, 1, 0]);
+  });
+  it('a flag read on every bar of a loop is made once per run (the run stays linear in its bars)', () => {
+    const n = 50_000;
+    const bars: Bar[] = Array.from({ length: n }, (_, i) => ({ time: 1_700_000_000 + i * 60, open: 1, high: 2, low: 0, close: 1, volume: 1 }));
+    const seen = new Set<unknown>();
+    let last = -1;
+    const started = Date.now();
+    executeScript(() => {
+      indicator('loop');
+      eachBar((c) => {
+        seen.add(barstate.islast);
+        if (c.get(barstate.islast) === 1) last = c.i;
+        c.get(session.ismarket);
+      });
+    }, bars, {}, { timeframe: '1', timezone: 'America/New_York', session: '0930-1600' });
+    expect(seen.size).toBe(1);
+    expect(last).toBe(n - 1);
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it('a flag follows the bars of the next run', () => {
+    const lastOf = (bars: Bar[]) => {
+      let at = -1;
+      executeScript(() => {
+        indicator('next');
+        eachBar((c) => { if (c.get(barstate.islast) === 1) at = c.i; });
+      }, bars);
+      return at;
+    };
+    expect(lastOf(BARS)).toBe(5);
+    expect(lastOf(BARS.slice(0, 3))).toBe(2);
   });
 });
 

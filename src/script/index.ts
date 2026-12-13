@@ -4923,7 +4923,7 @@ export function inSession(time: number, session: string, timezone?: string): boo
  * @example
  * ```js
  * eachBar((c) => {
- *   if (barstate.islast) log.info(str.format("Close {0} at {1}", c.get(close), str.format_time(c.get(time), "HH:mm")));
+ *   if (c.get(barstate.islast) === 1) log.info(str.format("Close {0} at {1}", c.get(close), str.format_time(c.get(time), "HH:mm")));
  * });
  * ```
  */
@@ -5078,9 +5078,34 @@ function vwapAnchor(): Series {
 }
 
 function flag(key: keyof SessionFlags): Series {
-  const { bars, regular } = sessionBars();
-  const values = sessionFlags(ctxBars.bars.map(barTime), bars, regular)[key];
-  return Series.fromArray(ctxBars, values.map((v) => (v ? 1 : 0)));
+  return keptFlag(`session.${key}`, () => {
+    const { bars, regular } = sessionBars();
+    const values = sessionFlags(ctxBars.bars.map(barTime), bars, regular)[key];
+    return Series.fromArray(ctxBars, values.map((v) => (v ? 1 : 0)));
+  });
+}
+
+/**
+ * The flag series made on the bars of the run, by name: a script reads `barstate.islast` or `session.ismarket` on
+ * every bar of its loop (`c.get(barstate.islast)`), and making the series again on each read made the run's time grow
+ * with the square of its bars (a year of 1-minute bars did not finish). A series is made again when the bars or what
+ * the flags read from the chart change.
+ */
+const keptFlags = new Map<string, { stamp: string; series: Series }>();
+function keptFlag(name: string, make: () => Series): Series {
+  const stamp = [
+    ctxBars.version,
+    ctxBars.bars.length,
+    chartCtx.realtime,
+    chartCtx.lastBarConfirmed,
+    chartCtx.lastBarNew,
+    intrabarRun ? intrabarRun.lastBarIndex : '',
+  ].join('|');
+  const kept = keptFlags.get(name);
+  if (kept && kept.stamp === stamp) return kept.series;
+  const series = make();
+  keptFlags.set(name, { stamp, series });
+  return series;
 }
 
 /** A 1 / 0 Series from a per-bar test on the bar index and the number of bars. */
@@ -5096,6 +5121,9 @@ function barFlag(test: (i: number, n: number) => boolean): Series {
 const FLAG_TAIL = 3;
 const flagValues = new Map<string, number[]>();
 function namedFlag(name: string, test: (i: number, n: number) => boolean): Series {
+  return keptFlag(`barstate.${name}`, () => flagSeries(name, test));
+}
+function flagSeries(name: string, test: (i: number, n: number) => boolean): Series {
   if (!intrabarRun) return barFlag(test);
   const n = ctxBars.bars.length;
   let values = flagValues.get(name);
