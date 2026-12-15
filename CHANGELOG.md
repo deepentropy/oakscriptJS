@@ -5,6 +5,14 @@ All notable changes to OakScriptJS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.3] - 15/12/2026
+
+### Changed
+
+- The package description and keywords, README, guide, inventory and agent skill describe the library in its own terms
+  (#231). The skill page on language differences is `reference/language-differences.md`. No change to the API or to any
+  result.
+
 ## [0.28.2] - 13/12/2026
 
 ### Fixed
