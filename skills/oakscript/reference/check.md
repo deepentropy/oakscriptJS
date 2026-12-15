@@ -27,7 +27,7 @@ keep the state in `persist()` boxes (see script-structure.md).
 2. Write the script.
 3. `npx oakscript check script.js --spec spec.json`; fix the errors, then the failed spec items and checks, then
    read the warnings.
-4. For a port of a Pine script with known values, add `--export` (or `--bars` and `--reference`).
+4. For a port of a script of the reference language with known values, add `--export` (or `--bars` and `--reference`).
 
 ## What it checks
 

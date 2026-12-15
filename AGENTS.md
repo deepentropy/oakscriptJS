@@ -1,9 +1,9 @@
 # AGENTS.md
 
-OakScriptJS: Pine Script v6-compatible technical analysis and a script API (`oakscriptjs/script`) for writing
+OakScriptJS: technical analysis functions and a script API (`oakscriptjs/script`) for writing
 indicators and strategies in JavaScript. No runtime dependencies.
 
-**Writing scripts with this library** (indicators, strategies, ports from Pine Script v6): read
+**Writing scripts with this library** (indicators, strategies, ports from the reference language, see the README's Compatibility section): read
 [skills/oakscript/SKILL.md](skills/oakscript/SKILL.md). It ships in the npm package, so it matches the
 installed version under `node_modules/oakscriptjs/skills/oakscript/`.
 
@@ -24,7 +24,7 @@ The rest of this file is for working on the library itself.
   `box`, `linefill`, `polyline`, `table`, `chartpoint`, `compare`, `callsite`, `session`, `security`, `strategy`
   (types of the order engine interface).
 - `tests/<namespace>/`: jest tests (ts-jest). `tests/skills/`: runs the guide's examples and code blocks.
-- `docs/guide.md`, `docs/inventory.md`: user guide and coverage of the Pine Script v6 functions.
+- `docs/guide.md`, `docs/inventory.md`: user guide and coverage of the functions of the reference language.
 - `skills/oakscript/`: the agent guide (`SKILL.md`, `reference/`, `examples/`).
 
 ## Commands
@@ -44,7 +44,7 @@ runs only on a `v*` tag (`.github/workflows/publish.yml`).
 ## Conventions
 
 - TypeScript strict, ESM: relative imports in `src` end in `.js`.
-- Names, argument order, defaults and results follow Pine Script v6; tests compare with values measured on Pine
+- Names, argument order, defaults and results follow the reference language (README, Compatibility); tests compare with values measured on it
   Script. A deliberate difference is written in the JSDoc and in `docs/guide.md`.
 - A new or changed function: tests in `tests/<namespace>/`, then `docs/inventory.md`, `docs/guide.md` and, when it
   changes how scripts are written, `skills/oakscript/`.

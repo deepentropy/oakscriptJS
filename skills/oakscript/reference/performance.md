@@ -24,7 +24,7 @@ own bar loop, which the runtime cannot resume.
 
 ## 3. State in persist() boxes
 
-- Pine `var` is `const x = persist(initial)` at the top level, read and written as `x.value` inside **one**
+- The reference language's `var` is `const x = persist(initial)` at the top level, read and written as `x.value` inside **one**
   `eachBar()` callback. The runtime puts the box back to its value at the last confirmed bar before an update.
 - Keep box values small (numbers, short plain objects): a box is copied at each update. Functions and class instances
   cannot be copied (a full-run reason); drawing objects can (`varDrawing()` or a box).
@@ -103,7 +103,7 @@ const atr = ta.atr(14);
 // Objects of the script body come before the first eachBar() block.
 const info = table.new(position.top_right, 1, 1, color.new(color.black, 20));
 
-// One bar of the trailing stop, on the state object it is given (Pine var stop, var dir).
+// One bar of the trailing stop, on the state object it is given (`var stop`, `var dir` in the reference language).
 function trail(s, c) {
   const offset = mult * c.get(atr);
   if (Number.isNaN(offset)) return;

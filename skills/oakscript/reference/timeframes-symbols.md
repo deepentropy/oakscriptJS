@@ -11,7 +11,7 @@ the bars of `symbol` on `timeframe` and returns its values aligned on the chart 
 - `expression`: a **function** that computes the series. Everything it needs on that timeframe is computed
   inside it: `() => ta.ema(close, 20)`. A Series computed outside runs on the chart bars, and the call throws
   "the expression returned a series computed on the chart bars".
-- Return an array for several values (a Pine tuple): `const [h, l] = request.security("", "D", () => [high, low]);`
+- Return an array for several values (a tuple): `const [h, l] = request.security("", "D", () => [high, low]);`
 - Inputs and plain numbers from outside can be used inside (`() => ta.ema(close, length)`).
 
 ```js
@@ -39,7 +39,7 @@ const weekOpen = request.security("", "W", () => open, { lookahead: barmerge.loo
 plot(weekOpen, "Week open", { color: color.purple, style: plot.style_stepline });
 ```
 
-The arguments after the expression are Pine's, by position (`gaps, lookahead, ignore_invalid_symbol`) or by name in an
+The arguments after the expression are those of the reference language, by position (`gaps, lookahead, ignore_invalid_symbol`) or by name in an
 object (`{ gaps, lookahead, ignore_invalid_symbol }`); an unknown name throws with the closest names. `currency` and
 `calc_bars_count` are not supported (they throw).
 

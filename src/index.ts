@@ -240,11 +240,11 @@ export const VERSION = '0.28.2';
 export const info = {
   name: 'OakScriptJS',
   version: VERSION,
-  description: 'Simplified PineScript-like library - Series + TA functions',
+  description: 'Script runtime and technical-analysis library - Series + TA functions',
   features: {
     series: 'Lazy evaluation with Series class',
     ta: 'Technical analysis functions (Series and array-based)',
-    script: 'PineScript-style script API (oakscriptjs/script): indicator, strategy, inputs, plots, request.security',
+    script: 'Script API (oakscriptjs/script): indicator, strategy, inputs, plots, request.security',
     runtime: 'Global context runtime drawing through a ChartAdapter',
     indicator: 'Indicator function with automatic pane management'
   },

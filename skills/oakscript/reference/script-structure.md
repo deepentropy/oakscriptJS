@@ -2,14 +2,14 @@
 
 ## Execution model
 
-Pine Script runs a script once per bar. OakScript runs the script body **once per calculation, over all the bars
+The reference language runs a script once per bar. OakScript runs the script body **once per calculation, over all the bars
 at once**:
 
 - Top-level code computes whole Series (one value per bar) with `ta.*` and the Series methods.
 - Logic that needs the bars one by one (state, `if` on values, loops) goes in `eachBar((c) => ...)` or, for a
   strategy, `strategy.eachBar((c) => ...)`.
 - The host runs the body again when bars arrive or an input changes; every run starts from scratch, so plain
-  `let` variables are reset on each run (as Pine resets `var` on a recalculation).
+  `let` variables are reset on each run (as the reference language resets `var` on a recalculation).
 
 Order of a script: declaration, inputs, Series math, bar loops, outputs. Outputs can appear anywhere after the
 values they plot.
@@ -55,7 +55,7 @@ Every kind takes an options object after the title. `...common` stands for the o
 | `input.time(timestamp("2024-01-01"), title, { ...common })` | UNIX time in ms |
 | `input.enum(MaType.sma, title, { options: [...], ...common })` | a field of an enum made with `defineEnum()` (a choice list of its titles; `options`: some of its fields) |
 
-The common options, as in Pine:
+The common options, as in the reference language:
 
 | Option | Effect in the host's settings |
 |---|---|
@@ -66,7 +66,7 @@ The common options, as in Pine:
 | `display` | where the value is shown besides the settings: `display.all`, `display.none`, `display.status_line`, `display.data_window` (default `none` for bool, color, time and text_area inputs, `all` for the others) |
 | `active` | false greys the input out (it keeps its value) |
 
-Inputs without `group` or `inline` keep a row of their own. The options have Pine's names (`minval`, not `min`): an
+Inputs without `group` or `inline` keep a row of their own. The options have the reference language's names (`minval`, not `min`): an
 unknown name throws with the closest names. The title can also be in the options object (`input.int(14, { title:
 "Length", minval: 1 })`), or every argument named (`input.int({ defval: 14, title: "Length" })`).
 
@@ -80,7 +80,7 @@ const src = mode === "HL2" ? hl2 : close; // inputs are plain values: JS operato
 plot(ta.sma(src, maLength), "MA", { color: maColor, display: showMa ? "all" : "none" });
 ```
 
-Pine's `enum` is `defineEnum({ field: "Title", ... })` (an empty title is the field name). Fields compare with
+The reference language's `enum` is `defineEnum({ field: "Title", ... })` (an empty title is the field name). Fields compare with
 `===`, `String(field)` and `str.tostring(field)` give the title, `field.name` the name:
 
 ```js
@@ -97,7 +97,7 @@ title gets `_2`, `_3`). Keep titles stable: renaming one resets the user's value
 `close`, `open`, `high`, `low`, `volume`, `hl2`, `hlc3`, `ohlc4`, `hlcc4`, the `ta.*` results and the inputs from
 `input.source` are `Series`: one number per bar, NaN for na.
 
-| Pine | Series method |
+| Reference language | Series method |
 |---|---|
 | `a + b`, `a - b`, `a * b`, `a / b`, `a % b`, `-a`, `math.pow(a, n)` | `a.add(b)`, `a.sub(b)`, `a.mul(b)`, `a.div(b)`, `a.mod(b)`, `a.neg()`, `a.pow(n)` |
 | `a > b`, `a >= b`, `a < b`, `a <= b`, `a == b`, `a != b` | `a.gt(b)`, `a.gte(b)`, `a.lt(b)`, `a.lte(b)`, `a.eq(b)`, `a.neq(b)` (1 / 0, false with na) |
@@ -105,7 +105,7 @@ title gets `_2`, `_3`). Keep titles stable: renaming one resets the user's value
 | `cond ? x : y` | `cond.iff(x, y)` (na and 0 are false) |
 | `a[n]` | `a.offset(n)` (n >= 0) |
 
-`b` can be a Series or a number. Comparisons follow the Pine rules (1e-10 tolerance). `series.toArray()` gives
+`b` can be a Series or a number. Comparisons follow the reference rules (1e-10 tolerance). `series.toArray()` gives
 the values as a `number[]` (oldest first); `seriesOf(numbers)` turns an array with one value per bar back into a
 Series.
 
@@ -119,7 +119,7 @@ hline(0);
 ```
 
 `ta.*` takes Series and lengths (a plain number; `ta.sma`, `ta.wma`, `ta.stdev`, `ta.variance`, `ta.highest`,
-`ta.lowest` also accept a Series of lengths) and returns a Series, or an array of Series for the Pine tuples
+`ta.lowest` also accept a Series of lengths) and returns a Series, or an array of Series for the tuples
 (`ta.macd`, `ta.bb`, `ta.kc`, `ta.dmi`, `ta.supertrend`, `ta.ichimoku`, `ta.vwap(src, anchor, mult)`). The chart
 functions read the bars themselves: `ta.atr(14)`, `ta.tr(true)`, `ta.sar()`, `ta.supertrend(3, 10)`,
 `ta.dmi(14, 14)`, `ta.wpr(14)`, `ta.mfi(hlc3, 14)`, `ta.highest(20)` (high), `ta.pivothigh(5, 5)`. The volume
@@ -132,11 +132,11 @@ indicators are variables: `ta.obv`, `ta.accdist`, `ta.pvt`, `ta.nvi`, `ta.pvi`, 
 
 | `c.` | Value |
 |---|---|
-| `i`, `n` | bar index (Pine `bar_index`), number of bars (`c.i === c.n - 1` is the last bar; `c.get(barstate.islast) === 1` too, and live charts resume it) |
+| `i`, `n` | bar index (the reference language's `bar_index`), number of bars (`c.i === c.n - 1` is the last bar; `c.get(barstate.islast) === 1` too, and live charts resume it) |
 | `time` | bar open time, in the unit of the bars (UNIX seconds by default) |
 | `open`, `high`, `low`, `close`, `volume` | the bar's prices |
 | `get(series, k = 0)` | `series[k]` as a number (NaN before the first bar) |
-| `prev(k = 1)` | this loop's own return value k bars back (Pine self-reference) |
+| `prev(k = 1)` | this loop's own return value k bars back (a series that reads its own past) |
 
 ```js
 indicator("ATR trailing stop", { overlay: true });
@@ -162,9 +162,9 @@ plot(trail, "Stop", { style: plot.style_linebr, color: color.when(up, color.teal
 plotshape(up.and(up.offset(1).not()), "Flip up", { style: shape.circle, location: location.belowbar, color: color.teal, size: size.tiny });
 ```
 
-- A `let` before the loop is Pine `var`: it keeps its value from bar to bar. A `const` inside the callback is a
+- A `let` before the loop is the reference language's `var`: it keeps its value from bar to bar. A `const` inside the callback is a
   plain per-bar variable.
-- `persist(initial)` (declare it at the top level, read and write `.value` in one `eachBar` callback) is Pine `var`
+- `persist(initial)` (declare it at the top level, read and write `.value` in one `eachBar` callback) is the reference language's `var`
   kept by the runtime: a host that runs the script with `createScriptRun` then calculates only the newest bar on each
   live update. A script that changes a `let` or an array declared outside the callback (`dirs.push(...)`), or reads
   a `persist` box outside the callback, is calculated in full on every update (same results, more time). For live
@@ -172,11 +172,11 @@ plotshape(up.and(up.offset(1).not()), "Flip up", { style: shape.circle, location
   `c.get()`).
 - Several outputs from one loop: push into arrays declared before the loop, then `seriesOf(array)` (a full run on
   every live update; for live charts, one `eachBar` per output: see [performance.md](performance.md)).
-- Plain `Math.*` is fine on numbers; Pine's `math.*` is available too (`math.max`, `math.round`...).
+- Plain `Math.*` is fine on numbers; the reference language's `math.*` is available too (`math.max`, `math.round`...).
 - History: `c.get(x, k)` and `x.offset(k)` reach at most 5000 bars back (the built-in prices have no limit).
 - `varip(initial)` (declare it at the top level, use `.value`) keeps its value through the intrabar runs of a
   strategy; without them it is a plain variable.
-- A `ta.*` call in an `if` block or in the right side of `&&` / `||` sees only some bars in Pine. To port that
+- A `ta.*` call in an `if` block or in the right side of `&&` / `||` sees only some bars in the reference language. To port that
   exactly, use the call sites of `callsite` (`import { callsite } from "oakscriptjs";`), e.g.
   `const since = callsite.barssince();` then `since(cond)` in the loop.
 
@@ -193,7 +193,7 @@ plotshape(up.and(up.offset(1).not()), "Flip up", { style: shape.circle, location
 | `timeframe.period`, `timeframe.isintraday`, `timeframe.isdaily`, `timeframe.multiplier`..., `timeframe.change("W")`, `timeframe.in_seconds()` | chart timeframe values |
 | `syminfo.tickerid`, `syminfo.mintick`, `syminfo.timezone`, `syminfo.currency`, `syminfo.type`... | symbol values |
 | `str.tostring(x, "#.##")`, `str.format("{0} / {1}", a, b)`, `str.*` | text |
-| `math.*`, `color.*`, `compare.*` | as in Pine; `compare` gives the Pine comparison of two numbers |
+| `math.*`, `color.*`, `compare.*` | as in the reference language; `compare` gives the comparison of two numbers with the 1e-10 tolerance |
 
 The time, session, timeframe and symbol values come from the host's chart context. An app supplies them; in your
 own `executeScript` call pass them in the 4th argument, or the script stops with "... is not known: pass it as
@@ -212,5 +212,5 @@ plot(close, "Close", { display: "none" });
 `label.new`, `line.new`, `box.new`, `polyline.new`, `linefill.new` and `table.new` create objects; the host draws
 the ones alive after the last bar. Create them in a bar loop with bar indexes (`c.i`) or bar times. Old objects
 are deleted above `max_*_count` (default 50). To keep one object and move it, store it in a variable and update
-it with the `set_*` functions, or hold it with `varDrawing()` (Pine `var line l = na`). See
+it with the `set_*` functions, or hold it with `varDrawing()` (the reference language's `var line l = na`). See
 [plotting.md](plotting.md#drawings).

@@ -1,19 +1,19 @@
 # Function Inventory - OakScriptJS
 
-This document tracks the implementation status of all PineScript v6 functions against the official PineScript v6 language reference.
+This document tracks the implementation status of the functions of the reference language (see the README, Compatibility) against its function reference.
 
 **Last Updated:** 09/11/2026 (v0.17.1)
 
 ## Architecture Overview
 
-OakScriptJS is a **simplified PineScript-like library** providing:
+OakScriptJS is a **script runtime and technical analysis library** providing:
 
 1. **Core Functions** (array-based): Pure calculation functions from `ta.*`, `math.*`, `array.*`, etc.
 2. **Series Class**: Lazy evaluation with method chaining (`close.sub(open)`)
    - **BarData**: Versioned wrapper for automatic cache invalidation
    - **materialize()**: Breaks closure chains for memory efficiency
 3. **TA-Series Wrappers**: Series-based wrappers around core TA functions
-4. **Script API** (`oakscriptjs/script`): flat PineScript-style authoring —
+4. **Script API** (`oakscriptjs/script`): flat script authoring —
    `indicator()`, `input.*`, `plot`/`hline`/`fill`, the Tier 1 outputs
    (`plotshape`/`plotchar`/`bgcolor`/`barcolor`), `plotcandle`/`plotbar`, `alertcondition`, and
    `eachBar()` for per-bar stateful logic. See the [Script API section](#script-api-oakscriptjsscript).
@@ -24,7 +24,7 @@ OakScriptJS is a **simplified PineScript-like library** providing:
 
 ## Summary
 
-**Official PineScript v6 reference:** 457 function doc files across ~20 namespaces.
+**Function reference of the reference language:** 457 function doc files across ~20 namespaces.
 
 ### In-Scope Namespaces
 
@@ -49,7 +49,7 @@ OakScriptJS is a **simplified PineScript-like library** providing:
 
 ### Out-of-Scope Namespaces (Platform/Rendering/Data)
 
-These namespaces exist in the official PineScript v6 reference but are outside the library's computational scope:
+These namespaces exist in the reference language but are outside the library's computational scope:
 
 | Namespace | Official Functions | Reason |
 |-----------|-------------------|--------|
@@ -89,7 +89,7 @@ These namespaces exist in the official PineScript v6 reference but are outside t
 19. `highest()` - Highest value over a period
 20. `highestbars()` - Offset to the highest value
 21. `hma()` - Hull Moving Average
-22. `ichimoku()` - Ichimoku Kinko Hyo (custom, not in official PineScript v6)
+22. `ichimoku()` - Ichimoku Kinko Hyo (custom addition)
 23. `kc()` - Keltner Channels
 24. `kcw()` - Keltner Channels Width
 25. `linreg()` - Linear regression
@@ -113,7 +113,7 @@ These namespaces exist in the official PineScript v6 reference but are outside t
 43. `rising()` - Tests if series is rising
 44. `rma()` - Relative Moving Average (exponential moving average with alpha = 1 / length)
 45. `roc()` - Rate of Change
-46. `rsi()` - Relative Strength Index; `rsi(x, y)` with two series (PineScript v4) too
+46. `rsi()` - Relative Strength Index; `rsi(x, y)` with two series (an older form of the reference language) too
 47. `sar()` - Parabolic SAR
 48. `sma()` - Simple Moving Average (also with a series length)
 49. `stdev()` - Standard deviation (also with a series length)
@@ -128,7 +128,7 @@ These namespaces exist in the official PineScript v6 reference but are outside t
 58. `vwma()` - Volume Weighted Moving Average
 59. `wma()` - Weighted Moving Average
 60. `wpr()` - Williams %R
-61. `zigzag()` - ZigZag indicator (custom, not in official PineScript v6)
+61. `zigzag()` - ZigZag indicator (custom addition)
 
 ### Built-in variables
 
@@ -161,7 +161,7 @@ All 59 official ta functions are implemented. `ichimoku()` and `zigzag()` are cu
 12. `max()` - Maximum of arguments
 13. `min()` - Minimum of arguments
 14. `pow()` - Power (x^y)
-15. `random()` - Random number (with a seed: the PineScript sequence)
+15. `random()` - Random number (with a seed: the sequence of the reference language)
 16. `round()` - Round to nearest integer or precision
 17. `round_to_mintick()` - Round to nearest tick size
 18. `sign()` - Sign of number (-1, 0, 1)
@@ -176,7 +176,7 @@ All 59 official ta functions are implemented. `ichimoku()` and `zigzag()` are cu
 
 ### Not Implemented (0 functions)
 
-All 24 official math functions are implemented. `constant()` is a custom addition: the value PineScript gives to a
+All 24 official math functions are implemented. `constant()` is a custom addition: the value the reference language gives to a
 constant expression (16 decimals from 0.001 up).
 
 ---
@@ -329,7 +329,7 @@ All 50 official matrix functions are implemented. `new_matrix()` is a custom con
 3. `contains()` - Check if string contains substring
 4. `endswith()` - Check if string ends with suffix
 5. `format()` - Format string with arguments
-6. `format_time()` - Format timestamp with PineScript format specifiers
+6. `format_time()` - Format timestamp with the format specifiers of the reference language
 7. `length()` - Get string length
 8. `lower()` - Convert to lowercase
 9. `match()` - Match regular expression
@@ -356,13 +356,13 @@ All 18 official str functions are implemented.
 ## time + timeframe (Time Operations)
 
 All calendar functions take an explicit `timezone`: UTC/GMT offset notation (`"UTC-5"`, `"GMT+0530"`)
-or an IANA name (`"America/New_York"`). The PineScript default (exchange time zone) is not available.
+or an IANA name (`"America/New_York"`). The default of the reference language (exchange time zone) is not available.
 
 ### Implemented
 
 1. `timestamp(dateString)` - RFC 2822 / ISO 8601 date string, GMT+0 when no time zone is given
 2. `timestamp(timezone, year, month, day, hour?, minute?, second?)` - calendar fields in a time zone
-3. `timestamp(year, month, day, hour?, minute?, second?)` - calendar fields in the host time zone (PineScript: exchange time zone)
+3. `timestamp(year, month, day, hour?, minute?, second?)` - calendar fields in the host time zone (the reference language: exchange time zone)
 4. `year()`, `month()`, `dayofmonth()`, `dayofweek()`, `weekofyear()`, `hour()`, `minute()`, `second()` - `(time, timezone)`;
    an na time gives the fields of time 0 in the time zone (`year(na)` is 1970 in UTC, 1969 in America/New_York)
 5. `timeframe.in_seconds(timeframe)` - timeframe string to seconds (1M = 2,628,003 s)
@@ -370,8 +370,8 @@ or an IANA name (`"America/New_York"`). The PineScript default (exchange time zo
 7. `inSession(time, session, timezone)` - custom: the session test of `time(timeframe, session, timezone)`
 8. `now()` - custom addition for convenience
 
-`weekofyear()` uses ISO 8601 weeks (Monday start, week 1 contains the first Thursday). The PineScript
-reference does not define the rule.
+`weekofyear()` uses ISO 8601 weeks (Monday start, week 1 contains the first Thursday). The reference language
+does not define the rule.
 
 9. `time(timeframe, session, timezone)`, `time_close(...)`, `timeframe.change(tf)`, `time_tradingday`, `session.*`,
    `timeframe.*` variables, every `syminfo.*` variable (#211) - script API, with the chart
@@ -397,7 +397,7 @@ None.
 7. `rgb()` - Create RGB color
 8. `t()` - Extract transparency component
 
-**Constants:** All standard PineScript color constants are implemented (red, green, blue, yellow, etc.)
+**Constants:** All standard color constants are implemented (red, green, blue, yellow, etc.)
 
 ### Not Implemented (0 official functions)
 
@@ -411,7 +411,7 @@ All 7 official color functions are implemented.
 
 **Core Functions:**
 1. `new()` - Create new line with coordinates
-2. `get_price()` - Price at a bar index, the line extended on both sides (as PineScript, whatever `extend`)
+2. `get_price()` - Price at a bar index, the line extended on both sides (as in the reference language, whatever `extend`)
 3. `get_x1()` - Get first x coordinate
 4. `get_y1()` - Get first y coordinate
 5. `get_x2()` - Get second x coordinate
@@ -433,11 +433,11 @@ All 7 official color functions are implemented.
 19. `set_width()` - Set line width
 20. `set_first_point()` - Set first point via chart.point object
 21. `set_second_point()` - Set second point via chart.point object
-22. `all()` - Live lines in creation order (PineScript `line.all`)
+22. `all()` - Live lines in creation order (`line.all`)
 
 All drawing namespaces keep a registry of live objects (`all()`; `line.all` in the script API):
 creation order, a working `delete`, and automatic deletion of the oldest objects above `max_*_count + 5`,
-as in PineScript.
+as in the reference language.
 
 ### Not Implemented (0 functions)
 
@@ -483,7 +483,7 @@ as in PineScript.
 27. `set_text_font_family()` - Set text font
 28. `set_text_formatting()` - Set text formatting (`text.format_bold`, `text.format_italic`)
 29. `set_top_left_point()` / `set_bottom_right_point()` - Set corners via chart.point objects
-30. `all()` - Live boxes in creation order (PineScript `box.all`)
+30. `all()` - Live boxes in creation order (`box.all`)
 
 ### Not Implemented (1 function)
 
@@ -523,7 +523,7 @@ as in PineScript.
 19. `set_text_font_family()` - Set text font
 20. `set_point()` - Set label position via chart.point object
 21. `set_text_formatting()` - Set text formatting (`text.format_bold`, `text.format_italic`)
-22. `all()` - Live labels in creation order (PineScript `label.all`)
+22. `all()` - Live labels in creation order (`label.all`)
 
 ### Not Implemented (0 functions)
 
@@ -538,7 +538,7 @@ as in PineScript.
 3. `get_line2()` - Get second line reference
 4. `set_color()` - Set fill color
 5. `delete()` - Delete linefill
-6. `all()` - Live linefills in creation order (PineScript `linefill.all`); a linefill is also deleted by `line.delete` of one of its lines
+6. `all()` - Live linefills in creation order (`linefill.all`); a linefill is also deleted by `line.delete` of one of its lines
 
 ### Not Implemented (0 functions)
 
@@ -567,7 +567,7 @@ All 5 official linefill functions are implemented.
 1. `new()` - Create a new polyline connecting multiple chart points
 2. `delete()` - Delete a polyline
 3. `get_all()` - Get all active polylines (custom addition, not in official API)
-4. `all()` - Live polylines in creation order (PineScript `polyline.all`)
+4. `all()` - Live polylines in creation order (`polyline.all`)
 
 ### Not Implemented (0 official functions)
 
@@ -591,9 +591,9 @@ All 2 official polyline functions are implemented.
 6. `set_position()`, `set_bgcolor()`, `set_frame_color()`, `set_frame_width()`, `set_border_color()`,
    `set_border_width()` - Change the table (6 functions)
 7. `delete()` - Delete the table
-8. `all()` - Live tables in creation order (PineScript `table.all`)
+8. `all()` - Live tables in creation order (`table.all`)
 
-A column or row outside the table throws, as PineScript stops the script. Tables have no getters; the script API
+A column or row outside the table throws, as the reference language stops the script. Tables have no getters; the script API
 returns the live tables in `result.tables`. `position.*` and `text.align_*` / `text.wrap_*` constants are provided.
 
 ---
@@ -602,7 +602,7 @@ returns the live tables in `result.tables`. `position.*` and `text.align_*` / `t
 
 ### Implemented (11 functions)
 
-1. `new_map()` - Create a new map (PineScript `map.new<keyType, valueType>()`)
+1. `new_map()` - Create a new map (`map.new<keyType, valueType>()`)
 2. `put()` - Add or update a key-value pair; returns the previous value or `undefined` (`na`)
 3. `put_all()` - Add all key-value pairs from another map
 4. `get()` - Get value by key (`undefined` when missing)
@@ -615,17 +615,17 @@ returns the live tables in `result.tables`. `position.*` and `text.align_*` / `t
 11. `copy()` - Create a shallow copy
 
 A map is a JS `Map`: insertion order, exact key equality, the return values and the 50,000-pair limit
-follow PineScript.
+follow the reference language.
 
 ### Not Implemented (0 functions)
 
-**Note:** Maps are a core data structure in PineScript v6, useful for key-value lookups in computational contexts (e.g., symbol-to-weight mappings, level tracking).
+**Note:** Maps are a core data structure in the reference language, useful for key-value lookups in computational contexts (e.g., symbol-to-weight mappings, level tracking).
 
 ---
 
 ## Script API (`oakscriptjs/script`)
 
-The script entry provides the PineScript-style authoring surface. These are not
+The script entry provides the script authoring surface. These are not
 `ta.*`-style calculation functions; they are declarations collected by
 `executeScript(body, bars, inputs)`.
 
@@ -633,7 +633,7 @@ The script entry provides the PineScript-style authoring surface. These are not
 
 | Function | Status | Notes |
 |----------|--------|-------|
-| `indicator()` | Implemented | title, shorttitle, overlay (default false, as Pine), precision, format, scale, max_*_count |
+| `indicator()` | Implemented | title, shorttitle, overlay (default false, as in the reference language), precision, format, scale, max_*_count |
 | `input.int/float/bool/string/color/source/price` | Implemented | declares AND returns the current value; `input.source` returns a Series (default `close` or `"close"`); `input.price` declares `InputConfig.type` `'price'` (a number) |
 | `input.timeframe/session/time` | Implemented | timeframe and session strings, time in UNIX ms; the default is returned as written (`""` is the chart timeframe) |
 | `input.text_area` | Implemented | multi-line string (`InputConfig.type` `'text_area'`, display `none` by default) |
@@ -655,15 +655,15 @@ The script entry provides the PineScript-style authoring surface. These are not
 | `log.info()` / `log.warning()` / `log.error()` | Implemented | messages per bar (level, text, script line) in `result.logs` for the host's logs panel |
 | constants | Implemented | `shape.*`, `location.*`, `size.*`, `xloc.*`, `yloc.*`, `extend.*`, `display.*`, `format.*`, `font.family_*`, `scale.*`, `order.*`, `currency.*`, `adjustment.*`, `label.style_*`, `line.style_*`, `dayofweek.*` (the strings / numbers the functions take) |
 | `bar_index`, `last_bar_index` | Implemented | Series (in a bar loop: `c.i`, `c.n - 1`) |
-| `calc.*`, `color.fade` | Added | not in Pine: plain-English names (`calc.average`, `calc.crossesAbove`, `calc.percentChange`...) beside `ta.*`; `color.fade(c, 0..1)` |
-| `formula()`, `evaluateFormula()` | Added | not in Pine: a calculation as text, parsed (not run as code), with the functions of `FORMULA_FUNCTIONS` |
-| `indicator(pane)`, input `id`, palette, plot ids | Added | not in Pine: `pane: 'price' \| 'separate' \| 'auto'`; `input.*(..., { id })`; `ScriptOptions.palette` / `plotIds: 'title'` |
-| `defineIndicatorFromJson()` | Added | not in Pine: an indicator in JSON (`checkIndicatorJson`, `indicatorBodyFromJson`) |
-| `defineIndicator()` | Added | not in Pine: a script body as a ready-to-use indicator (`metadata`, `inputConfig`, `defaultInputs`, `plotConfig`, `hlineConfig`..., `calculate`, `createRun`, `run`); strict mode on by default |
-| strict mode | Added | not in Pine: `executeScript(..., { strict: true })` throws a `ScriptError` with a plain message for an unknown input name, an input value of the wrong type / range / options, an unknown option of `plot`, `hline`, `plotshape`, `plotchar`, `bgcolor`, `barcolor`, a text that is not a colour; `ScriptRunResult.warnings` lists the drawings deleted over their maximum count |
-| `xloc.pane` | Added | not in Pine: the x coordinates of a line, box, label or polyline are percents of the pane's width (0 left edge, 100 right edge): the drawing stays in place while the user scrolls and zooms |
-| `yloc.pane` | Added | not in Pine: the y coordinates of a line, box, label or polyline are percents of the pane's height (0 bottom edge, 100 top edge), with any xloc: the drawing stays at that height while the price scale moves and is left out of the autoscale |
-| drawing arguments | Implemented | named arguments (an object after the positional ones, Pine names) for `label.new`, `line.new`, `box.new`, `table.new`, `table.cell`, `polyline.new`, `linefill.new`; a Series argument in a bar loop is its value on the current bar |
+| `calc.*`, `color.fade` | Added | plain-English names (`calc.average`, `calc.crossesAbove`, `calc.percentChange`...) beside `ta.*`; `color.fade(c, 0..1)` |
+| `formula()`, `evaluateFormula()` | Added | a calculation as text, parsed (not run as code), with the functions of `FORMULA_FUNCTIONS` |
+| `indicator(pane)`, input `id`, palette, plot ids | Added | `pane: 'price' \| 'separate' \| 'auto'`; `input.*(..., { id })`; `ScriptOptions.palette` / `plotIds: 'title'` |
+| `defineIndicatorFromJson()` | Added | an indicator in JSON (`checkIndicatorJson`, `indicatorBodyFromJson`) |
+| `defineIndicator()` | Added | a script body as a ready-to-use indicator (`metadata`, `inputConfig`, `defaultInputs`, `plotConfig`, `hlineConfig`..., `calculate`, `createRun`, `run`); strict mode on by default |
+| strict mode | Added | `executeScript(..., { strict: true })` throws a `ScriptError` with a plain message for an unknown input name, an input value of the wrong type / range / options, an unknown option of `plot`, `hline`, `plotshape`, `plotchar`, `bgcolor`, `barcolor`, a text that is not a colour; `ScriptRunResult.warnings` lists the drawings deleted over their maximum count |
+| `xloc.pane` | Added | the x coordinates of a line, box, label or polyline are percents of the pane's width (0 left edge, 100 right edge): the drawing stays in place while the user scrolls and zooms |
+| `yloc.pane` | Added | the y coordinates of a line, box, label or polyline are percents of the pane's height (0 bottom edge, 100 top edge), with any xloc: the drawing stays at that height while the price scale moves and is left out of the autoscale |
+| drawing arguments | Implemented | named arguments (an object after the positional ones, the names of the reference language) for `label.new`, `line.new`, `box.new`, `table.new`, `table.cell`, `polyline.new`, `linefill.new`; a Series argument in a bar loop is its value on the current bar |
 | `strategy.opentrades.*(i)` / `strategy.closedtrades.*(i)` | Different | `strategy.opentrades` / `strategy.closedtrades` are the counts; the trades are `strategy.opentrade(i)` / `strategy.closedtrade(i)` |
 
 ### Per-bar execution
@@ -671,7 +671,7 @@ The script entry provides the PineScript-style authoring surface. These are not
 | Function | Status | Notes |
 |----------|--------|-------|
 | `eachBar(fn)` | Implemented | runs `fn(c)` once per bar; native JS operators, closure `var`-state, `c.get(src, k)` history, `c.prev(k)` self-reference, `c.i` bar_index |
-| `persist(initial)` | Implemented | PineScript `var` kept by the runtime (`.value`), put back by incremental runs (#196) |
+| `persist(initial)` | Implemented | a `var` kept by the runtime (`.value`), put back by incremental runs (#196) |
 | `createScriptRun(body, inputs, chart, options)` | Implemented | host side: `update(bars)` calculates the newest bars only on a live update (same results as a full run, #196); drawings of one `eachBar` block and strategies whose engine has `save()` / `restore()` resumed; full runs for `request.security`, `varip`, `timenow`, `last_bar_index`, `math.random`, state outside `persist()` (`fullRunReason`) |
 | `executeIntrabar(body, bars, inputs, chart, options)` | Implemented | host side: a strategy run again inside a history bar (ticks, order fills), variables rolled back, `varip` kept; resumed from the previous intrabar run of the backtest, same order calls as the full replay (#206); `IntrabarUpdate` / `recorder.intrabarFullRunReason`, `resume: false` |
 | `seriesOf(values)` | Implemented | wraps a side-output array as a Series |
@@ -723,9 +723,9 @@ The script entry provides the PineScript-style authoring surface. These are not
 
 ---
 
-## Custom Additions (Not in Official PineScript v6 API)
+## Custom Additions
 
-These functions are implemented in OakScriptJS but do not exist in the official PineScript v6 reference:
+These functions are implemented in OakScriptJS but do not exist in the reference language:
 
 | Namespace | Function | Purpose |
 |-----------|----------|---------|
@@ -752,7 +752,7 @@ These functions are implemented in OakScriptJS but do not exist in the official 
 
 2. **Series Class**: The `Series` class provides lazy evaluation and method chaining. JavaScript has no operator overloading, so `(close - open) / (high - low)` is written `close.sub(open).div(high.sub(low))`; inside `eachBar()` the values are plain numbers and native operators work.
 
-3. **Deterministic Random**: `math.random(min, max, seed)` gives the PineScript sequence of the seed, one number per call; two call sites with the same seed use `callsite.random(seed)`.
+3. **Deterministic Random**: `math.random(min, max, seed)` gives the sequence of the reference language for the seed, one number per call; two call sites with the same seed use `callsite.random(seed)`.
 
 4. **Type-Specific Arrays**: `new_bool()`, `new_int()`, `new_float()`, `new_string()`, and drawing object arrays are type-specific wrappers around `new_array()`.
 
@@ -762,12 +762,12 @@ These functions are implemented in OakScriptJS but do not exist in the official 
 
 When implementing new functions:
 
-1. Match PineScript v6 API signatures exactly
+1. Match the signatures of the reference language exactly
 2. Add comprehensive JSDoc comments
 3. Include examples in documentation
-4. Add unit tests with expected outputs from PineScript
+4. Add unit tests with expected outputs from the reference language
 5. Update this inventory file
 6. If the function accepts arrays, implement it in the core namespace (e.g., `src/ta/`)
 7. Add a Series-based wrapper in `src/ta-series.ts` if the function is commonly used with Series
 
-For questions about priorities or implementation details, see the PineScript v6 reference documentation.
+For questions about priorities or implementation details, see the documentation of the reference language.

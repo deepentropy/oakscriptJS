@@ -1,12 +1,12 @@
 # OakScriptJS Complete Guide
 
-**The ultimate resource for using OakScriptJS - A simplified PineScript-like library**
+**The ultimate resource for using OakScriptJS - a script runtime and technical analysis library**
 
 ## Table of Contents
 
 1. [Introduction](#introduction)
 2. [For End Users: Using OakScriptJS](#for-end-users)
-3. [Script API: PineScript-style indicators](#script-api)
+3. [Script API: indicators as scripts](#script-api)
 4. [API Reference](#api-reference)
 5. [Examples](#examples)
 6. [Troubleshooting](#troubleshooting)
@@ -15,13 +15,13 @@
 
 ## Introduction
 
-OakScriptJS is a simplified JavaScript/TypeScript library that provides the computational core of PineScript's API. It focuses on **calculations and data transformations**. For pre-built indicators, see the [`lightweight-charts-indicators`](https://www.npmjs.com/package/lightweight-charts-indicators) package, built on OakScriptJS.
+OakScriptJS is a simplified JavaScript/TypeScript library that provides a script runtime and the computational core of a charting script API. It focuses on **calculations and data transformations**. For pre-built indicators, see the [`lightweight-charts-indicators`](https://www.npmjs.com/package/lightweight-charts-indicators) package, built on OakScriptJS.
 
 ### Which API to use
 
 | Need | API | Import |
 |------|-----|--------|
-| Write an indicator or a strategy the PineScript way (declarations, inputs, plots, `strategy.*`) | Script API | `oakscriptjs/script` |
+| Write an indicator or a strategy as a script (declarations, inputs, plots, `strategy.*`) | Script API | `oakscriptjs/script` |
 | Compute an indicator on plain number arrays, no chart | Array API (`taCore`, `math`, `array`...) | `oakscriptjs` |
 | Chain calculations on bar data in your own code | Series API (`Series`, `ta`) | `oakscriptjs` |
 
@@ -46,7 +46,7 @@ const bars: Bar[] = [
 ### Core Capabilities
 
 **Level 1: Core Functions (Array-based)**
-Pure calculation functions matching PineScript signatures.
+Pure calculation functions with the signatures of the reference language.
 
 ```typescript
 import {taCore} from 'oakscriptjs';
@@ -232,27 +232,27 @@ math.abs(x)
 math.max(...values)
 math.min(...values)
 math.avg(...values)
-math.sum(source, length)   // sliding sum over `length` bars (PineScript math.sum)
+math.sum(source, length)   // sliding sum over `length` bars (`math.sum` of the reference language)
 math.sqrt(x)
 math.pow(x, y)
 math.sin(x), math.cos(x), math.tan(x)
-math.constant(1 / 255)     // value of a constant expression in PineScript (not a PineScript function)
+math.constant(1 / 255)     // value of a constant expression in the reference language (an addition)
 ```
 
 Known difference: `math.log10`, `math.exp`, `math.log`, `math.pow`, `math.sin`, `math.cos` and `math.tan` use
-JavaScript's `Math`. PineScript uses other algorithms: the results differ by 1 or 2 units in the last place on part
+JavaScript's `Math`. The reference language uses other algorithms: the results differ by 1 or 2 units in the last place on part
 of the inputs (`log10` about 4 %, `exp` about 9 %, `sin` / `cos` / `tan` about 3 %, `log` 0.4 %, `pow` 0.05 %).
 This matters only when a script amplifies these tiny differences, for example a comparison `ma > ma[1]` on values
 that grow to 1e195.
 
-Constant expressions: PineScript computes an expression of literals and constants (`1 / 255`, `0.1 * 3`,
+Constant expressions: the reference language computes an expression of literals and constants (`1 / 255`, `0.1 * 3`,
 `math.sqrt(0.1)`) before the script runs, and rounds the result to 16 decimals when it is 0.001 or more
 (`1 / 255` is 0.003921568627451, not 0.00392156862745098). JavaScript cannot tell a constant from a series value:
 wrap the constant expressions with `math.constant()`. Math functions of constants use JavaScript's `Math` there, so
-`math.constant(math.sqrt(0.1))` is the PineScript value; for `math.log10(c)` use
+`math.constant(math.sqrt(0.1))` is the value of the reference language; for `math.log10(c)` use
 `math.constant(math.log(c) / math.log(10))`. Do not wrap an expression with a series operand (`close / 255`).
 This matters when a script truncates such a value: an RGB round trip with `1 / 255` gave the channel 202 in
-PineScript and 201 with the JavaScript value.
+the reference language and 201 with the JavaScript value.
 
 #### Arrays (`array`)
 
@@ -273,7 +273,7 @@ array.sort(arr);
 ## Script API
 
 The `oakscriptjs/script` entry lets an indicator be written as a flat
-PineScript-style script: one statement per fact, no calculate() function and
+A script: one statement per fact, no calculate() function and
 no separate config objects.
 
 ```typescript
@@ -311,8 +311,8 @@ Key points:
 - `input.*(defval, title, opts)` declares the input AND returns its current
   value (the host-supplied override on recalculations, else the default).
   `input.source()` returns a Series.
-  `opts.active` is PineScript's `active`: false greys the input out in the settings (it keeps its value). Pass
-  the boolean as in PineScript (`{ active: showMa }`) or a condition on input ids (`{ active: 'show_ma' }`,
+  `opts.active` is the reference language's `active`: false greys the input out in the settings (it keeps its value). Pass
+  the boolean as in the reference language (`{ active: showMa }`) or a condition on input ids (`{ active: 'show_ma' }`,
   `{ active: { input: 'ma_type', ne: 'None' } }`, `{ not }`, `{ any: [] }`, `{ all: [] }`); a host reads it with
   `isInputActive(config, inputs, configs)`.
 - OHLCV builtins (`open`, `high`, `low`, `close`, `volume`, `hl2`, `hlc3`,
@@ -321,7 +321,7 @@ Key points:
   context bars: `ta.tr(true)`, `ta.atr(14)`, `ta.sar()`, `ta.supertrend()`, ...
 - `plot(series, title, opts)` declares the plot and supplies its data in one
   call; `opts.color` accepts a static color or a per-bar array from
-  `color.when(cond, a, b)` (PineScript conditional colors).
+  `color.when(cond, a, b)` (conditional colors).
 - `fill(a, b, opts)` takes the handles returned by plot()/hline().
 - `alertcondition(cond, title, message)` is collected for the host's alert
   engine.
@@ -352,16 +352,16 @@ next to the scripts, then `npx tsc -p .`:
 `lib` leaves out `DOM` (its `open`, `close` and `alert` are other globals); `moduleDetection: "force"` gives each
 script its own top-level names.
 
-#### PineScript constants and named arguments
+#### Constants and named arguments
 
-The PineScript constant namespaces are exported with their Pine names: `shape.*`, `location.*`, `size.*`,
+The constant namespaces of the reference language are exported with the same names: `shape.*`, `location.*`, `size.*`,
 `xloc.*`, `yloc.*`, `extend.*`, `display.*`, `format.*`, `font.*`, `scale.*`, `order.*`, `currency.*`,
 `adjustment.*`, `label.style_*`, `line.style_*`, `dayofweek.*`; their values are the strings the functions take
 (`shape.triangleup === 'triangleup'`). The drawing constructors (`label.new`, `line.new`, `box.new`, `table.new`,
-`table.cell`, `polyline.new`, `linefill.new`) take PineScript's named arguments as an object after the positional ones
+`table.cell`, `polyline.new`, `linefill.new`) take the reference language's named arguments as an object after the positional ones
 (`label.new(c.i, c.high, 'A', { style: label.style_label_down })`), or every argument by name; an unknown name throws
 with the closest names. Inside `eachBar()`, a Series argument of a drawing function is its value on the current bar,
-so `label.new(bar_index, high, 'A')` works as in Pine (`bar_index` and `last_bar_index` are Series).
+so `label.new(bar_index, high, 'A')` works as in the reference language (`bar_index` and `last_bar_index` are Series).
 
 #### Checking a script (`oakscript check`)
 
@@ -381,7 +381,7 @@ error for the checker nor at run time: an object is always true.
 Host side: call `executeScript(body, bars, inputs)` to run the script and
 collect `{ metadata, inputConfig, plotConfig, hlineConfig, fillConfig,
 shapeConfig, barColorConfig, defaultInputs, result }`. Re-run it whenever bars
-or inputs change — that is PineScript's recalculation model. Executions must be
+or inputs change — that is the reference language's recalculation model. Executions must be
 serialized (one script at a time); a Web Worker does this naturally.
 
 ### defineIndicator and strict mode
@@ -393,11 +393,11 @@ New to coding? Start with [Your first indicator in 5 minutes](first-indicator.md
 `alertConditions`, `outputs`...) are read from a first run on two sample bars, the first time one is asked for;
 `calculate(bars, inputs?, chart?)` returns the result of a run, `run()` everything a run produced (with its
 `warnings`), `createRun(inputs?, chart?)` a live run (see [Incremental runs](#incremental-runs-createscriptrun)). `id`
-is a name made from the title ("My RSI" gives "my-rsi"). Not a PineScript function.
+is a name made from the title ("My RSI" gives "my-rsi"). An addition to the reference language.
 
 Strict mode is on in `defineIndicator` (`{ strict: false }` turns it off) and off in `executeScript` /
 `createScriptRun` unless `{ strict: true }` is given. In strict mode, these mistakes throw a `ScriptError` whose
-message says what to change; without it, they pass silently as in PineScript:
+message says what to change; without it, they pass silently as in the reference language:
 
 - an input value given by the host that the script does not declare (`{ lenght: 5 }`), of the wrong type, out of
   `minval` / `maxval`, not a whole number for `input.int`, not one of the `options`, not a colour or a source;
@@ -424,7 +424,7 @@ ewo.calculate(bars, { fast_length: 8 }).plots.plot0;
 
 ### Plain words, formulas, JSON and preview
 
-Not PineScript; for people who are new to coding (see [Indicators without code](no-code.md) for the details):
+Additions for people who are new to coding (see [Indicators without code](no-code.md) for the details):
 
 - `calc.*`: plain-English names beside `ta.*`: `calc.average(source, length, kind)` ('simple', 'exponential',
   'weighted', 'smoothed', 'hull', 'volume-weighted'), `calc.crossesAbove`, `calc.crossesBelow`, `calc.crosses`,
@@ -462,7 +462,7 @@ plotshape(ta.crossover(fast, slow), 'Cross', {
   location: location.belowbar, // location.abovebar | belowbar | top | bottom | absolute
   color: color.green,
   text: 'B',
-  tooltip: 'Bullish cross',   // extension over PineScript, for label-style ports
+  tooltip: 'Bullish cross',   // an addition, for label-style ports
 });
 
 // A character marker
@@ -474,11 +474,11 @@ barcolor(color.when(close.gt(close.offset(1)), color.green, color.red));
 ```
 
 `color.when(cond, colorTrue, colorFalse?)` builds the per-bar array; omit
-`colorFalse` to leave those bars uncolored (PineScript `na`).
+`colorFalse` to leave those bars uncolored (the reference language's `na`).
 `color.from_gradient(value, bottom, top, bottomColor, topColor)` with a Series argument (or a per-bar colour array)
 gives the gradient colour of each bar: `plot(r, 'RSI', { color: color.from_gradient(r, 30, 70, color.red, color.green) })`.
 
-`na(x)` and `nz(x, replacement)` take a Series as in PineScript: `na(x)` is a Series of 1 / 0 (1 where x is NaN or
+`na(x)` and `nz(x, replacement)` take a Series as in the reference language: `na(x)` is a Series of 1 / 0 (1 where x is NaN or
 ±Infinity), `nz(x, open)` replaces those values with the replacement of the same bar (a number, default 0, or a
 Series). On numbers (in `eachBar`) they return a boolean and a number.
 
@@ -527,18 +527,18 @@ The run result has `plotCandles` and `plotBars` (keyed by the ids of
   the most frequent bar gap); a `bar_time` x (UNIX ms) is converted to the unit of
   the bar times
 - an object with an `na` coordinate is not drawn
-- a property the script did not set is omitted (the renderer uses the PineScript
+- a property the script did not set is omitted (the renderer uses the reference language's
   default); a colour set to `na` is `'transparent'`
 
 `drawingOutputs(bars)` (from `oakscriptjs`) gives the same fields for drawings
 made outside a script run.
 
-In PineScript, an object that a `var` variable of the drawing type refers to is
+In the reference language, an object that a `var` variable of the drawing type refers to is
 never deleted by `max_*_count`, and it still counts. JavaScript has no `var`
 declaration to observe, so the script says it with `varDrawing()`:
 
 ```typescript
-// Pine:  var line level = na
+// reference:  var line level = na
 //        level := line.new(bar_index, close, bar_index + 1, close)
 const level = varDrawing<Line>();
 eachBar((c) => {
@@ -582,7 +582,7 @@ to, its arrays of objects) with the checkpoint (#203).
 
 ### Per-bar stateful execution (eachBar)
 
-The Series API is vectorized. For logic PineScript writes with persistent state
+The Series API is vectorized. For logic the reference language writes with persistent state
 (`var`, `:=`) or imperative loops, `eachBar(fn)` runs a callback once per bar and
 collects the returns into a Series. Inside the callback values are plain numbers,
 so native JS operators, `if`/`for`/`while` and closure `let` variables work.
@@ -608,13 +608,13 @@ the closure and wrap it with `seriesOf(values)` for a second output.
   callback throws (it would compute the whole Series on every bar, with no per-bar history); see callsite below for
   the stateful versions. The `ta.*` variables (`ta.obv`, `ta.accdist`...) are Series: read them with `c.get()`.
 - `c.get(src, k)` needs `k >= 0`: a negative offset would read a future bar, so it throws.
-- History limit, as PineScript (runtime error RE10008): a script series keeps at most 5000 bars of history.
-  `c.get(x, k)` or `x.offset(k)` with `k > 5000` throws. The history buffer of a script series grows as PineScript
+- History limit, as in the reference language (runtime error RE10008): a script series keeps at most 5000 bars of history.
+  `c.get(x, k)` or `x.offset(k)` with `k > 5000` throws. The history buffer of a script series grows as in the reference language
   grows it (242 bars at the start, then x 1.618 when the largest reference of a bar goes past it; a jump sets it to
   the reference); a buffer above 5000 stops the script on the next bar, so `c.get(x, c.i)` stops on bar 4348. The
   built-in `open`, `high`, `low`, `close`, `volume`, `hl2`, `hlc3`, `ohlc4`, `hlcc4` keep the whole history.
-- JS comparison operators do not follow the PineScript rules: PineScript compares with a 1e-10 tolerance, and a
-  comparison with `na` is false. Use `compare.eq/ne/lt/le/gt/ge(a, b)` from `oakscriptjs` for the PineScript
+- JS comparison operators do not follow the reference rules: the reference language compares with a 1e-10 tolerance, and a
+  comparison with `na` is false. Use `compare.eq/ne/lt/le/gt/ge(a, b)` from `oakscriptjs` for the reference
   result (e.g. `compare.gt(c.close, c.get(ma))`).
 - `persist(initial)` is a `var` kept by the runtime: declared in the script body, read and written with `.value` in
   one `eachBar()` callback. In a plain run it is a plain variable; in an incremental run (below) the runtime puts it
@@ -712,7 +712,7 @@ const dailyEma = request.security('', 'D', () => ta.ema(close, 20));
 #### Other symbols
 
 The library does not fetch data. For another symbol the host gives the bars through the chart context; the
-expression runs on them and the values are merged on the chart bars as PineScript does.
+expression runs on them and the values are merged on the chart bars as the reference language does.
 
 ```typescript
 import { executeScript, request, close, MissingSymbolDataError } from 'oakscriptjs/script';
@@ -746,7 +746,7 @@ try {
 lookahead on the last one that opened by its open. `request.security_lower_tf(symbol, timeframe, expression)` returns
 one array per chart bar: the values on the lower bars that close inside the chart bar (after its open, at or before
 its close). Ports use `securityLowerTf(chartBars, lowerBars, timeframe, chart, { other })`, which gives the
-`[from, to)` range of lower bars of each chart bar. As PineScript, only the last 100,000 lower bars are given out
+`[from, to)` range of lower bars of each chart bar. As in the reference language, only the last 100,000 lower bars are given out
 (`MAX_INTRABARS`; `{ maxIntrabars }` changes it): older chart bars get an empty array.
 
 #### Seed data
@@ -766,14 +766,14 @@ expression)` on a seed data series: the ticker is `ChartContext.seedSymbol(sourc
 splits, earnings }`, each a list of `{ time, ... }` (ms). `undefined` means not loaded yet (the run ends with a
 `MissingSymbolDataError` whose request has `events: true`), `{}` a symbol without events.
 
-They are placed as measured on PineScript: an event belongs to the period of the chart timeframe that contains its
+They are placed as the reference language places them: an event belongs to the period of the chart timeframe that contains its
 time, in UTC (its UTC day on a daily chart, its UTC week from Monday on a weekly one). Lookahead off shows it from the
 first chart bar that closes at or after the end of that period: a dividend whose ex-date is a Monday shows on
 Tuesday's daily bar and on Monday's first hourly bar; earnings published after Thursday's close on Friday's bars.
 Lookahead on shows it from the first chart bar that closes after the period's start (Monday's daily bar). Gaps off keeps
 the last value; gaps on shows it on that bar only. Dividends are given as declared (not adjusted for later splits),
-earnings per share adjusted for later splits, as PineScript gives them. A field no event has (an estimate the host
-does not have) throws. Deliberate difference: PineScript gave na with gaps on for the dividends of every symbol
+earnings per share adjusted for later splits, as the reference language gives them. A field no event has (an estimate the host
+does not have) throws. Deliberate difference: the reference language gave na with gaps on for the dividends of every symbol
 measured after 2013, and split-adjusted dividends with lookahead on; here both follow the rules above.
 
 `dividends.future_amount`, `dividends.future_ex_date`, `dividends.future_pay_date`, `earnings.future_eps`,
@@ -783,8 +783,8 @@ earnings: true }`); otherwise they throw.
 
 ### Symbol information (syminfo)
 
-Every `syminfo.*` field of PineScript v6 reads the chart context (inside `request.security`, the requested symbol's
-`SymbolInfo`). A field the host gives as `null` is na, as PineScript gives it for a symbol without one (`""` for a
+Every `syminfo.*` field of the reference language reads the chart context (inside `request.security`, the requested symbol's
+`SymbolInfo`). A field the host gives as `null` is na, as the reference language gives it for a symbol without one (`""` for a
 text, which `na()` takes as na: `syminfo.basecurrency` of a stock); a field the host does not give throws.
 `syminfo.ticker`, `syminfo.prefix` and `syminfo.main_tickerid` default to the parts of the ticker id (the chart's
 own symbol for `main_tickerid`, also inside `request.security`), `syminfo.root` to the ticker without the `1!` of a
@@ -795,7 +795,7 @@ continuous future or the month code and year of a contract (`ESZ2026` with `symb
 
 Code that has its own bar loop can read the same session values from a chart context (timeframe, time zone,
 session with its corrections and holidays). Bar times are in the unit of the context (seconds by default);
-PineScript time values come back in ms.
+Time values come back in ms, as in the reference language.
 
 ```typescript
 import { periodTime, tradingDayTime, chartSessionFlags, resampleSession, mapToChart, barTimeAfter, barsUntil } from 'oakscriptjs';
@@ -816,7 +816,7 @@ barTimeAfter(lastBar.time, 10, chart);                    // open time of that f
 barsUntil(lastBar.time, lastBar.time + 3 * 86400, chart); // bars to the bar of that time
 ```
 
-`time(timeframe, session, timezone)` in a script tests the session as PineScript does: an intraday timeframe is na
+`time(timeframe, session, timezone)` in a script tests the session as the reference language does: an intraday timeframe is na
 outside the session (the rules of `time.inSession`, its periods aligned on the start of the run), `"D"` is na outside
 the day's session period, and a timeframe of more than one day (`"2D"`, `"W"`, `"M"`) is never na: it keeps the
 period's time between the runs. On a day when the clocks change, `"D"` places the wall times of the session string
@@ -827,7 +827,7 @@ of the day and in an intraday bar of its own.
 
 ### ta.* calls in conditional code (callsite)
 
-In PineScript every `ta.*` call keeps its own history, fed only on the bars where the call runs. This matters in
+In the reference language every `ta.*` call keeps its own history, fed only on the bars where the call runs. This matters in
 an `if` block and, since v6, in the right operand of `and` / `or`, which run only when the left operand does not
 decide the result (`a or b`: bars where `a` is false; `a and b`: bars where `a` is true). A vectorized Series call
 sees every bar, so such calls need a call site from the `callsite` namespace:
@@ -837,8 +837,8 @@ sees every bar, so such calls need a call site from the `callsite` namespace:
 `stdev()` in a bar loop.
 `callsite.crossoverByBar()` / `crossunderByBar()` (`site(bar_index, close, level)`) are `ta.crossover` /
 `ta.crossunder` called several times on one bar (a `for` loop over zones): every call compares with the last call of
-the previous bar, as PineScript; `callsite.crossover()` compares with the previous call, also on the same bar.
-`callsite.linreg()` takes the bar index: PineScript's `ta.linreg` keeps its window by bar, so in an `if` block the
+the previous bar, as in the reference language; `callsite.crossover()` compares with the previous call, also on the same bar.
+`callsite.linreg()` takes the bar index: the reference language's `ta.linreg` keeps its window by bar, so in an `if` block the
 bars before the first call count as 0 (`site(bar_index, close, 10, 0)` on the bars where the block runs).
 `callsite.lowestByBar()` / `highestByBar()` / `lowestbars()` / `highestbars()` (`site(bar_index, low, 6)`) and
 `pivothigh()` / `pivotlow()` (`site(bar_index, high, 5, 5)`) keep the non-na values of their calls: the result is the
@@ -849,17 +849,17 @@ share one kept value. The length can change from one call to the next.
 `ta.highest` with a series length (a different length on each bar):
 
 ```typescript
-// Pine: lowPrice = ta.lowest(close[1], lookback)   // lookback changes per bar
+// reference: lowPrice = ta.lowest(close[1], lookback)   // lookback changes per bar
 const lowPrice = callsite.lowest();
 const lows = closes.map((_, i) => lowPrice(i > 0 ? closes[i - 1]! : NaN, lookback[i]!));
 ```
 
 `ta.sma`, `ta.stdev`, `ta.variance` and `math.sum` take a series length directly, with no call site: pass one length
-per bar (an array or a Series), as PineScript's series int length. Each bar sums its last `length` values (the
-correctly rounded window sum, bit for bit as PineScript):
+per bar (an array or a Series), as a series int length of the reference language. Each bar sums its last `length` values (the
+correctly rounded window sum, bit for bit as in the reference language):
 
 ```typescript
-// Pine: avg = ta.sma(close, lookback)   // lookback changes per bar
+// reference: avg = ta.sma(close, lookback)   // lookback changes per bar
 const avg = taCore.sma(closes, lookback);
 ```
 
@@ -870,7 +870,7 @@ one call to the next (for example a loop over several lengths): each call moves 
 series length does:
 
 ```typescript
-// Pine: for i = 0 to 2
+// reference: for i = 0 to 2
 //           avg = ta.sma(close * (1 + 0.01 * i), 10)
 const avgSite = callsite.sma();
 for (let b = 0; b < closes.length; b++) {
@@ -883,7 +883,7 @@ for (let b = 0; b < closes.length; b++) {
 ```typescript
 import { callsite } from 'oakscriptjs';
 
-// Pine: longCond = longUp or (src > sigLine and ta.barssince(longUp) <= lookback)
+// reference: longCond = longUp or (src > sigLine and ta.barssince(longUp) <= lookback)
 const since = callsite.barssince();
 const longCond = eachBar((c) => {
   const up = c.get(longUp) === 1;
@@ -953,11 +953,11 @@ strategy.eachBar((c) => {
 ```
 
 The host passes the engine to `executeScript(body, bars, inputs, chart, { strategyEngine })`. The
-factory receives the resolved properties (declared values, else the PineScript defaults), the bars and
+factory receives the resolved properties (declared values, else the defaults of the reference language), the bars and
 the chart context, and returns an object that implements `StrategyEngine`. The run result has the
 properties in `strategyConfig`.
 
-- Order options use the PineScript argument names (`from_entry`, `qty_percent`, `trail_points`...). An
+- Order options use the argument names of the reference language (`from_entry`, `qty_percent`, `trail_points`...). An
   `na` (NaN) option is removed before the call; the deprecated `when` argument does not exist.
 - Order calls must be inside `strategy.eachBar()`, and so must the reads of per-bar values
   (`strategy.position_size`, `strategy.equity`, `strategy.opentrade(i)`, `strategy.default_entry_qty()`...):
@@ -1054,7 +1054,7 @@ class Series {
   toArray(): number[]
 
   // History
-  offset(n: number): Series  // Like close[1] in PineScript
+  offset(n: number): Series  // Like close[1] in the reference language
 
   // Memory management
   materialize(): Series  // Break closure chains for memory efficiency

@@ -2,7 +2,7 @@
   "name": "oakscriptjs",
   "version": "0.28.2",
   "type": "module",
-  "description": "PineScript v6 compatible technical analysis library for JavaScript/TypeScript",
+  "description": "Script runtime and technical-analysis library for JavaScript/TypeScript: series, ta.*, strategies, drawing objects",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
   "types": "./dist/cjs/index.d.ts",
@@ -90,7 +90,7 @@
     "format:check": "prettier --check \"src/**/*.ts\""
   },
   "keywords": [
-    "pinescript",
+    "script-runtime",
     "trading",
     "technical-analysis",
     "indicators",

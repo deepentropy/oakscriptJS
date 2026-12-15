@@ -7,7 +7,7 @@ const filterLength = input.int(20, "Filter EMA length", { minval: 1 });
 const signalLength = input.int(10, "Signal EMA length", { minval: 1 });
 
 // The expression runs on the higher-timeframe bars: compute every series INSIDE it.
-// Returning an array gives one series per element (a PineScript tuple).
+// Returning an array gives one series per element (a tuple).
 const [htfEma, htfClose] = request.security("", filterTf, () => [ta.ema(close, filterLength), close]);
 const upTrend = htfClose.gt(htfEma);
 
@@ -18,7 +18,7 @@ plot(signalEma, "Signal EMA", { color: color.when(upTrend, color.teal, color.red
 const crossUp = ta.crossover(close, signalEma);
 const crossDown = ta.crossunder(close, signalEma);
 
-// Stateful logic (PineScript `var` + `:=`): a closure variable in a bar loop.
+// Stateful logic (a value kept from bar to bar): a closure variable in a bar loop.
 let lastSignal = 0; // var int lastSignal = 0
 const signal = eachBar((c) => {
   const up = c.get(upTrend) === 1;

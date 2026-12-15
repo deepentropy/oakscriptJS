@@ -68,7 +68,7 @@ const pl = plot(lower, "Lower", { color: color.blue });
 fill(pu, pl, upper, lower, color.new(color.blue, 70), color.new(color.blue, 95), "Gradient");
 ```
 
-Note: `ta.bb` returns `[basis, upper, lower]` as in Pine.
+Note: `ta.bb` returns `[basis, upper, lower]` as in the reference language.
 
 ## Shapes, characters, arrows
 
@@ -130,8 +130,8 @@ plotcandle(haOpen, seriesOf(highs), seriesOf(lows), haClose, "HA", {
 
 ## Drawings
 
-Drawings are created in a bar loop, with the Pine arguments: the first ones by position, the others by name in an
-object after them (Pine's named arguments), e.g. `label.new(c.i, c.high, "A", { style: label.style_label_down })`.
+Drawings are created in a bar loop, with the arguments of the reference language: the first ones by position, the others by name in an
+object after them, e.g. `label.new(c.i, c.high, "A", { style: label.style_label_down })`.
 Every argument can be named (`line.new({ x1, y1, x2, y2, extend: extend.right })`); an unknown name throws with the
 closest names. In the loop, a Series argument is its value on the current bar: `label.new(bar_index, high, "A")` is
 `label.new(c.i, c.high, "A")`.
@@ -151,7 +151,7 @@ Label styles: `label.style_label_down`, `label.style_label_up`, `label.style_lab
 for a future bar) or, with `xloc.bar_time`, a UNIX time in ms. The constants are the strings (`"label_down"`), which
 also work.
 
-`xloc.pane` (not in Pine): the x coordinates are percents of the pane's width, 0 the left edge and 100 the right one
+`xloc.pane` (an addition): the x coordinates are percents of the pane's width, 0 the left edge and 100 the right one
 (the `index` of a point). The drawing keeps its place and width while the user scrolls and zooms, its prices stay on
 the price scale, and it does not change the scale of the price pane. A profile pinned to the right edge:
 
@@ -171,7 +171,7 @@ eachBar((c) => {
 });
 ```
 
-`yloc.pane` (not in Pine): the y coordinates are percents of the pane's height, 0 the bottom edge and 100 the top one
+`yloc.pane` (an addition): the y coordinates are percents of the pane's height, 0 the bottom edge and 100 the top one
 (the `price` of a point), with any xloc. The drawing keeps its height while the user scrolls the price scale or zooms
 it, and it is left out of the autoscale. Volume columns in the bottom fifth of the price pane:
 
@@ -213,7 +213,7 @@ plot(close, "Close", { display: "none" });
   rather than creating one per bar when only the last one matters.
 - Objects above `max_labels_count` / `max_lines_count` / `max_boxes_count` / `max_polylines_count` (default 50)
   are deleted oldest first; `label.delete(lb)` deletes one. `const keep = varDrawing();` then
-  `keep.value = line.new(...)` is Pine's `var line keep = na` (that object is never deleted by the limit).
+  `keep.value = line.new(...)` is the reference language's `var line keep = na` (that object is never deleted by the limit).
 - `label.all`, `line.all`... list the live objects.
 
 ## Alerts

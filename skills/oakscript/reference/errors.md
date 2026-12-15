@@ -10,12 +10,12 @@ reports all three, with the lines, and warns about the silent mistakes of the la
 |---|---|---|
 | `TS2362` / `TS2363` `The left-hand (right-hand) side of an arithmetic operation must be of type...` | `close - open`, `rsi * 2` | Series methods: `close.sub(open)`, `rsi.mul(2)` |
 | `TS2365` `Operator '>' cannot be applied to types 'Series' and 'number'` | `rsi > 50`, `c.close > ta.sma(close, 5)` in a loop | `rsi.gt(50)`; in a loop `c.close > c.get(sma)` with `sma` computed before |
-| `TS2339` / `TS2551` `Property 'smaa' does not exist on type...` | a misspelt or Pine-only name | the name it suggests, [pine-differences.md](pine-differences.md) |
+| `TS2339` / `TS2551` `Property 'smaa' does not exist on type...` | a misspelt name, or one OakScript does not have | the name it suggests, [language-differences.md](language-differences.md) |
 | `TS2322` `Type '"triangel"' is not assignable to type 'ShapeStyle'` | a bad constant string | one of the strings it lists |
 | `TS2561` / `TS2353` `Object literal may only specify known properties` | a misspelt option (`colour`) | the option it suggests |
 | `TS2554` `Expected 4 arguments, but got 3` | a missing argument (`ta.stoch(close, high, low)`) | pass it: `ta.stoch(close, high, low, 14)` |
 | `TS2339` `Property 'entry_price' does not exist on type 'number'` | `strategy.opentrades.entry_price(0)` (`strategy.opentrades` is the count) | `strategy.opentrade(0)?.entry_price`, `strategy.closedtrade(i)?.profit` |
-| `TS2769` `No overload matches this call` on a drawing | a misspelt named argument (`{ textcolour: ... }`) | the Pine name (`textcolor`) |
+| `TS2769` `No overload matches this call` on a drawing | a misspelt named argument (`{ textcolour: ... }`) | the right name (`textcolor`) |
 | `TS8010` `Type annotations can only be used in TypeScript files` | TypeScript syntax | remove the types |
 
 ## Compile errors (syntax)
@@ -25,7 +25,7 @@ The source is loaded as JavaScript: a syntax error comes with a line and a colum
 | Message | Cause | Fix |
 |---|---|---|
 | `Missing initializer in const declaration`, `Unexpected token ':'` | a TypeScript annotation (`const a: number = 5`) | remove the types: the script is JavaScript |
-| `Unexpected identifier`, `Unexpected token '='` | Pine syntax: `x := 1`, `var x = 0`, `a = b ? c : d` on one line without `const`, `=>` functions, named arguments `f(a, length = 5)` | JS syntax: `x = 1`, `let x = 0`, `const a = ...`, `function f() {}`, options objects |
+| `Unexpected identifier`, `Unexpected token '='` | syntax of the reference language: `x := 1`, `var x = 0`, `a = b ? c : d` on one line without `const`, `=>` functions, named arguments `f(a, length = 5)` | JS syntax: `x = 1`, `let x = 0`, `const a = ...`, `function f() {}`, options objects |
 | `Unexpected token 'export'` / `'import'` at a wrong place | an import below other code, an export | imports first, no exports |
 
 A host that compiles a script also runs it once on zero bars (a declaration pass: title, inputs, plots,
@@ -39,14 +39,14 @@ The run stops at the first error; the message names the call. The ones you will 
 |---|---|---|
 | `TypeError: JavaScript operators (+ - * / % ** < > <= >= ==) do not work on a Series: use its methods...` | an operator on a Series: `close - open`, `rsi > 50`, `fast > slow ? a : b` | the method it lists: `close.sub(open)`, `rsi.gt(50)`, `fast.gt(slow).iff(a, b)`; a colour: `color.when(fast.gt(slow), a, b)` |
 | `TypeError: A Series is not a text...` | a Series in a text: `` `RSI ${rsi}` ``, `"RSI " + rsi` | in a loop: `str.tostring(c.get(rsi))` |
-| `ta.sma() was called inside eachBar(): a ta.* call computes the whole Series at once...` | a `ta.*` function in a bar callback | compute it before the loop, read it with `c.get(x)`; a Pine call in an `if` block: `callsite.*` |
-| `TypeError: ta.smaa does not exist. Did you mean ta.sma?` (also `math.`, `str.`, `color.`, `input.`, `request.`) | a misspelt or Pine-only member | a suggested name, [pine-differences.md](pine-differences.md) |
+| `ta.sma() was called inside eachBar(): a ta.* call computes the whole Series at once...` | a `ta.*` function in a bar callback | compute it before the loop, read it with `c.get(x)`; a call that the reference language has in an `if` block: `callsite.*` |
+| `TypeError: ta.smaa does not exist. Did you mean ta.sma?` (also `math.`, `str.`, `color.`, `input.`, `request.`) | a misspelt member, or one OakScript does not have | a suggested name, [language-differences.md](language-differences.md) |
 | `TypeError: series.toArray is not a function` | a number or NaN passed where a Series is expected: `ta.sma(c.close, 10)` | a Series (`plot(5)` plots a flat line; a level: `hline(5)`) |
-| `xyz is not defined` | a global that does not exist: a misspelt name, or a Pine-only name (`shape`, `location`, `size`, `xloc` and `bar_index` do exist) | the name it suggests, [pine-differences.md](pine-differences.md) |
+| `xyz is not defined` | a global that does not exist: a misspelt name, or one OakScript does not have (`shape`, `location`, `size`, `xloc` and `bar_index` do exist) | the name it suggests, [language-differences.md](language-differences.md) |
 | `ScriptError: ...` | a mistake found in strict mode (`defineIndicator`, or `executeScript(..., { strict: true })`): an unknown input or option, a value out of range, a text that is not a colour | the change the message says |
 | `TypeError: Cannot read properties of undefined (reading 'toArray')` | a missing Series argument, e.g. `ta.stoch(close, high, low)` | pass it: `ta.stoch(close, high, low, 14)` |
 | `TypeError: label.new(): unknown argument "textcolour". Did you mean textcolor?` | a misspelt named argument of a drawing | the name it suggests |
-| `TypeError: input.int(): unknown argument "min". Did you mean minval?` | an input option that is not Pine's (`min`, `max`, `choices`) | Pine's name: `minval`, `maxval`, `options` |
+| `TypeError: input.int(): unknown argument "min". Did you mean minval?` | an input option with another name (`min`, `max`, `choices`) | the right name: `minval`, `maxval`, `options` |
 | `TypeError: request.security(): unknown argument "lookahed"...` | a misspelt named argument of `request.security` | `gaps`, `lookahead`, `ignore_invalid_symbol` |
 | `TypeError: label.new(): argument 1 is a Series, a drawing takes one value: call label.new() inside eachBar()...` | a drawing created at the top level with a Series (`label.new(bar_index, high)`) | create it in a bar loop |
 | `TypeError: strategy.opentrades.entry_price is not a function` | `strategy.opentrades` is the count | `strategy.opentrade(0)?.entry_price` |

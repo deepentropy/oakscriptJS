@@ -2200,7 +2200,7 @@ function outsideBarLoops<T extends Record<string, unknown>>(members: T, ns = 'ta
         throw new Error(
           `${ns}.${key}() was called inside eachBar(): a ${ns}.* call computes the whole Series at once. ` +
             `Compute it before the loop (const x = ${ns}.${key}(...)) and read the bar's value with c.get(x). ` +
-            'For a Pine ta.* call inside an if block or a for loop, use the callsite.* call sites.'
+            'For a ta.* call that the script you port has inside an if block or a for loop, use the callsite.* call sites.'
         );
       }
       return fn.apply(this, args);

@@ -28,7 +28,7 @@ strategy.eachBar((c) => {
 });
 ```
 
-Other properties, with the Pine Script v6 names and defaults: `currency`, `margin_long` / `margin_short` (100),
+Other properties, with the reference names and defaults: `currency`, `margin_long` / `margin_short` (100),
 `process_orders_on_close` (false), `close_entries_rule` (`"FIFO"`), `calc_on_order_fills`, `calc_on_every_tick`,
 `use_bar_magnifier`, `fill_orders_on_standard_ohlc`, `backtest_fill_limits_assumption`, `risk_free_rate` (2).
 A host can override them from its settings.
@@ -60,7 +60,7 @@ Order calls and per-bar `strategy.*` reads throw outside `strategy.eachBar()`. C
 
 - A call with the id of a pending order changes that order (calling `strategy.exit` on every bar with new prices
   moves the stop).
-- `NaN` in an option means "not given" (it is removed), as `na` in Pine.
+- `NaN` in an option means "not given" (it is removed), as `na` in the reference language.
 - `strategy.exit` placed while the entry is still pending waits for it (`from_entry`).
 
 ```js
@@ -74,7 +74,7 @@ strategy.eachBar((c) => {
   if (c.get(goLong) === 1) strategy.entry("Long", strategy.long, { comment: "EMA cross" });
   if (c.get(goFlat) === 1) strategy.close("Long", { comment: "Cross down" });
   if (strategy.position_size > 0) {
-    const trade = strategy.opentrade(0);                     // Pine strategy.opentrades.*(0)
+    const trade = strategy.opentrade(0);                     // strategy.opentrades.*(0) in the reference language
     const stop = trade.entry_price - 2 * c.get(atr);
     strategy.exit("Stop", { from_entry: "Long", stop, comment: "ATR stop" });
   }
@@ -98,7 +98,7 @@ Inside `strategy.eachBar()`, from the engine, for the current bar:
 | `strategy.opentrade(i)`, `strategy.closedtrade(i)` | trade `i` (0 = oldest): `{ entry_id, entry_price, entry_bar_index, entry_time, size, profit, commission, exit_price, exit_bar_index, ... }`, undefined when there is none |
 | `strategy.default_entry_qty(price)` | the quantity a default-size entry would get |
 
-Pine's `strategy.closedtrades.profit(i)` is `strategy.closedtrade(i)?.profit`. `strategy.initial_capital` and
+The reference language's `strategy.closedtrades.profit(i)` is `strategy.closedtrade(i)?.profit`. `strategy.initial_capital` and
 `strategy.account_currency` can be read anywhere.
 
 ```js
@@ -136,5 +136,5 @@ const run = executeScript(body, bars, inputs, chart, {
 
 `StrategyEngine` methods: `processBar(i)`, `processClose(i)`, `entry`, `order`, `exit`, `close`, `close_all`,
 `cancel`, `cancel_all`, `get(variable)`, `openTrade(i)`, `closedTrade(i)`, and optionally `risk(rule)`,
-`defaultEntryQty(price)`. The option objects keep the Pine names. Without an engine, `strategy()` declares the
+`defaultEntryQty(price)`. The option objects keep the reference names. Without an engine, `strategy()` declares the
 strategy and `strategy.eachBar()` throws "no strategy engine".

@@ -4,7 +4,7 @@
 
 <h1 align="center">OakScriptJS</h1>
 
-OakScriptJS is a TypeScript/JavaScript library that provides PineScript v6 compatible technical analysis functions. Build trading indicators, write strategy logic for a backtesting engine of your choice (OakScriptJS does not fill orders), or integrate TA calculations into any JavaScript environment.
+OakScriptJS is a TypeScript/JavaScript script runtime and technical analysis library: series, `ta.*`, `math.*`, strategies and drawing objects. Build trading indicators, write strategy logic for a backtesting engine of your choice (OakScriptJS does not fill orders), or integrate TA calculations into any JavaScript environment.
 
 ## Quick Start
 
@@ -18,7 +18,7 @@ npm install oakscriptjs
 
 | Need | API | Import |
 |------|-----|--------|
-| Write an indicator or a strategy the PineScript way | Script API | `oakscriptjs/script` |
+| Write an indicator or a strategy as a script (declarations, inputs, plots) | Script API | `oakscriptjs/script` |
 | Compute an indicator on plain number arrays | Array API (`taCore`, `math`, `array`...) | `oakscriptjs` |
 | Chain calculations on bar data in your own code | Series API (`Series`, `ta`) | `oakscriptjs` |
 
@@ -60,7 +60,7 @@ console.log(sma); // number[]
 
 ### Write an indicator (script API)
 
-The `oakscriptjs/script` entry reads like PineScript: one statement per fact.
+The `oakscriptjs/script` entry reads as a script: one statement per fact.
 
 ```typescript
 import { executeScript, indicator, input, plot, plotshape, bgcolor, ta, color, close, shape, location } from 'oakscriptjs/script';
@@ -88,7 +88,7 @@ const run = executeScript(body, bars);
 // run.result.plots / markers / bgColors / labels / lines / tables, run.inputConfig, run.plotConfig, ...
 ```
 
-For stateful logic PineScript writes with `var`/`:=`/loops, use `eachBar` inside the script body. The values are plain numbers, so JS operators and `if`/`for` work. For PineScript comparison rules (1e-10 tolerance, `na` compares false), use `compare.gt(a, b)`, `compare.eq(a, b)`... from `oakscriptjs`.
+For stateful logic (a value kept from bar to bar, conditions, loops), use `eachBar` inside the script body. The values are plain numbers, so JS operators and `if`/`for` work. For the script comparison rules (1e-10 tolerance, `na` compares false), use `compare.gt(a, b)`, `compare.eq(a, b)`... from `oakscriptjs`.
 
 ```typescript
 import { executeScript, indicator, plot, eachBar, close } from 'oakscriptjs/script';
@@ -104,6 +104,10 @@ executeScript(() => {
   plot(trend, 'Trend');
 }, bars);
 ```
+
+## Compatibility
+
+The names, argument order, defaults and results of the API follow Pine Script v6, which the documentation calls "the reference language".
 
 ## Documentation
 
