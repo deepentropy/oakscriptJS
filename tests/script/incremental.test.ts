@@ -233,6 +233,86 @@ describe('createScriptRun (#196)', () => {
   });
 });
 
+describe('createScriptRun: what the host knows about an update', () => {
+  const body = () => {
+    indicator('ta');
+    plot(ta.sma(close, 5), 'sma');
+    plot(ta.rsi(close, 14), 'rsi', { offset: 2 });
+    plot(ta.ema(close, 9), 'ema', { offset: -3 });
+  };
+  const changedHistory = (): Bar[] => FINAL.slice(0, 101).map((b, i) => (i === 50 ? { ...b, close: b.close + 1 } : b));
+
+  it('changedFrom at the forming bar: resumed updates equal full runs', () => {
+    const run = createScriptRun(body, {}, {}, { verify: 0 });
+    run.update(FINAL.slice(0, HISTORY));
+    for (let k = HISTORY; k < FINAL.length; k++) {
+      for (const [t, tick] of ticks(FINAL[k]!).entries()) {
+        const bars = [...FINAL.slice(0, k), tick];
+        // the first price of a new bar: the forming bar of the previous update got its final values
+        const changedFrom = t === 0 ? k - 1 : k;
+        const got = run.update(bars, undefined, { changedFrom });
+        expect(got.incremental).toBe(true);
+        expect(got.from).toBe(changedFrom);
+        const { from: _f, incremental: _i, ...result } = got;
+        expect(result).toEqual(executeScript(body, bars));
+      }
+    }
+  });
+
+  it('changedFrom before the forming bar of the previous update runs the script in full', () => {
+    const run = createScriptRun(body, {}, {}, { verify: 0 });
+    run.update(FINAL.slice(0, 100));
+    const changed = changedHistory();
+    const got = run.update(changed, undefined, { changedFrom: 50 });
+    expect(got.incremental).toBe(false);
+    const { from: _f, incremental: _i, ...result } = got;
+    expect(result).toEqual(executeScript(body, changed));
+  });
+
+  it('changedFrom is the word of the host: the bars before it are not compared', () => {
+    const run = createScriptRun(body, {}, {}, { verify: 0 });
+    run.update(FINAL.slice(0, 100));
+    const changed = changedHistory();
+    const got = run.update(changed, undefined, { changedFrom: 99 });
+    expect(got.incremental).toBe(true);
+    // resumed on the values of the previous update: not those of bar 50 as it is now
+    expect(got.result.plots).not.toEqual(executeScript(body, changed).result.plots);
+    // without it the change is found
+    const compared = createScriptRun(body, {}, {}, { verify: 0 });
+    compared.update(FINAL.slice(0, 100));
+    expect(compared.update(changed).incremental).toBe(false);
+  });
+
+  it('reusePlots: a resumed update keeps the arrays of points, with the values of a full run', () => {
+    const run = createScriptRun(body, {}, {}, { reusePlots: true });
+    let previous = run.update(FINAL.slice(0, HISTORY)).result.plots;
+    for (let k = HISTORY; k < FINAL.length; k++) {
+      for (const tick of ticks(FINAL[k]!)) {
+        const bars = [...FINAL.slice(0, k), tick];
+        const got = run.update(bars);
+        expect(got.incremental).toBe(true);
+        for (const id of Object.keys(got.result.plots)) expect(got.result.plots[id]).toBe(previous[id]);
+        const { from: _f, incremental: _i, ...result } = got;
+        expect(result).toEqual(executeScript(body, bars));
+        previous = got.result.plots;
+      }
+    }
+    expect(run.fullRunReason).toBeNull();
+  });
+
+  it('without reusePlots a resumed update leaves the points of the previous result as they were', () => {
+    const run = createScriptRun(body, {}, {}, { verify: 0 });
+    const history = FINAL.slice(0, HISTORY);
+    const first = run.update(history);
+    const before = JSON.parse(JSON.stringify(first.result.plots));
+    const last = history[HISTORY - 1]!;
+    const next = run.update([...history.slice(0, -1), { ...last, close: last.close * 1.01 }, FINAL[HISTORY]!]);
+    expect(next.incremental).toBe(true);
+    expect(first.result.plots).toEqual(before);
+    expect(next.result.plots).not.toEqual(before);
+  });
+});
+
 describe('createScriptRun verification (#196)', () => {
   it('a script with its state in persist() passes the verification of its first updates', () => {
     const body = () => {

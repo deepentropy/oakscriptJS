@@ -419,6 +419,19 @@ describe('bar times and drawingOutputs', () => {
     expect(barInterval([{ time: 5 }])).toBe(0);
   });
 
+  test('uneven gaps: a bar index on the chart gives its bar time, one after the last bar counts the most frequent gap', () => {
+    const days = [0, 1, 2, 3, 4, 7, 8];
+    const bars = BARS.slice(0, days.length).map((b, i) => ({ ...b, time: days[i]! * DAY }));
+    const run = executeScript(() => {
+      indicator('Gaps');
+      label.new(5, 100, 'on the chart');
+      label.new(8, 100, 'after the last bar');
+      line.new(1, 100, 9, 101);
+    }, bars);
+    expect(run.result.labels!.map((l) => l.time)).toEqual([7 * DAY, 10 * DAY]);
+    expect(run.result.lines![0]).toMatchObject({ time1: 1 * DAY, time2: 11 * DAY });
+  });
+
   test('drawingOutputs converts the live drawings outside a script run', () => {
     executeScript(() => {
       indicator('Reset');
