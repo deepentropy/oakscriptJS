@@ -61,7 +61,7 @@ describe('time(tf, session, timezone) around a clock change (#173)', () => {
     const r = run(hourly(1720220400, 6), BTC, () => ({ d: time('D', '2000-0000:23456', NY) }));
     const s = 1720224000000;
     expect(r.d).toEqual([na, s, s, s, s, na]);
-    const cal = new TradingCalendar('Etc/UTC', { session: '2000-0000:23456' }, 'pine');
+    const cal = new TradingCalendar('Etc/UTC', { session: '2000-0000:23456' }, 'script');
     expect(cal.periods(20260724)).toEqual([[Date.UTC(2026, 6, 24, 20), Date.UTC(2026, 6, 25)]]); // Friday
     expect(cal.periods(20260726)).toEqual([]); // Sunday
   });

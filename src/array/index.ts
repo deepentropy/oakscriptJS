@@ -3,13 +3,13 @@
  * Mirrors PineScript's array.* functions
  */
 
-import type { PineArray, int, float, bool, simple_int, color, Line, Box, Label, Linefill, Table } from '../types/index.js';
+import type { ScriptArray, int, float, bool, simple_int, color, Line, Box, Label, Linefill, Table } from '../types/index.js';
 
 /**
  * Creates a new array with initial size and default value
  */
-export function new_array<T>(size: simple_int = 0, initial_value?: T): PineArray<T> {
-  const arr: PineArray<T> = [];
+export function new_array<T>(size: simple_int = 0, initial_value?: T): ScriptArray<T> {
+  const arr: ScriptArray<T> = [];
   for (let i = 0; i < size; i++) {
     arr.push(initial_value as T);
   }
@@ -19,7 +19,7 @@ export function new_array<T>(size: simple_int = 0, initial_value?: T): PineArray
 /**
  * Returns the number of elements in an array
  */
-export function size<T>(id: PineArray<T>): int {
+export function size<T>(id: ScriptArray<T>): int {
   return id.length;
 }
 
@@ -29,7 +29,7 @@ function isNa(v: unknown): boolean {
 }
 
 /** The `na` of the array's element type: NaN for a numeric (or empty) array, undefined otherwise. */
-function naOf<T>(id: PineArray<T>): T {
+function naOf<T>(id: ScriptArray<T>): T {
   return (id.length === 0 || typeof id[0] === 'number' ? NaN : undefined) as T;
 }
 
@@ -37,7 +37,7 @@ function naOf<T>(id: PineArray<T>): T {
  * Position addressed by a PineScript index: truncated, a negative index counts from the end. An index outside
  * `-size .. size - 1 + extra` is a runtime error.
  */
-function position(name: string, id: PineArray<unknown>, index: number, extra = 0): number {
+function position(name: string, id: ScriptArray<unknown>, index: number, extra = 0): number {
   const i = Math.trunc(index);
   const n = id.length;
   if (i < -n || i >= n + extra) {
@@ -57,7 +57,7 @@ function position(name: string, id: PineArray<unknown>, index: number, extra = 0
  * same out of bounds error (`array.get(a, -1)`, #176). A port of a v5 script that the original stops must check the
  * index itself.
  */
-export function get<T>(id: PineArray<T>, index: simple_int): T {
+export function get<T>(id: ScriptArray<T>, index: simple_int): T {
   if (Number.isNaN(index)) return naOf(id);
   return id[position('get', id, index)]!;
 }
@@ -68,7 +68,7 @@ export function get<T>(id: PineArray<T>, index: simple_int): T {
  * PineScript rules: a negative index counts from the end; an index outside `-size .. size - 1` is a runtime error
  * (throws); an `na` index does nothing.
  */
-export function set<T>(id: PineArray<T>, index: simple_int, value: T): void {
+export function set<T>(id: ScriptArray<T>, index: simple_int, value: T): void {
   if (Number.isNaN(index)) return;
   id[position('set', id, index)] = value;
 }
@@ -76,35 +76,35 @@ export function set<T>(id: PineArray<T>, index: simple_int, value: T): void {
 /**
  * Appends a value to the end of the array
  */
-export function push<T>(id: PineArray<T>, value: T): void {
+export function push<T>(id: ScriptArray<T>, value: T): void {
   id.push(value);
 }
 
 /**
  * Removes and returns the last element of the array
  */
-export function pop<T>(id: PineArray<T>): T {
+export function pop<T>(id: ScriptArray<T>): T {
   return id.pop() as T;
 }
 
 /**
  * Inserts a value at the beginning of the array
  */
-export function unshift<T>(id: PineArray<T>, value: T): void {
+export function unshift<T>(id: ScriptArray<T>, value: T): void {
   id.unshift(value);
 }
 
 /**
  * Removes and returns the first element of the array
  */
-export function shift<T>(id: PineArray<T>): T {
+export function shift<T>(id: ScriptArray<T>): T {
   return id.shift() as T;
 }
 
 /**
  * Removes all elements from the array
  */
-export function clear<T>(id: PineArray<T>): void {
+export function clear<T>(id: ScriptArray<T>): void {
   id.length = 0;
 }
 
@@ -114,7 +114,7 @@ export function clear<T>(id: PineArray<T>): void {
  * PineScript rules: a negative index counts from the end and `size` appends, so `-size .. size` is valid; any other
  * index is a runtime error (throws); an `na` index appends.
  */
-export function insert<T>(id: PineArray<T>, index: simple_int, value: T): void {
+export function insert<T>(id: ScriptArray<T>, index: simple_int, value: T): void {
   if (Number.isNaN(index)) {
     id.push(value);
     return;
@@ -128,7 +128,7 @@ export function insert<T>(id: PineArray<T>, index: simple_int, value: T): void {
  * PineScript rules: a negative index counts from the end; an index outside `-size .. size - 1` is a runtime error
  * (throws); an `na` index removes nothing and gives `na`.
  */
-export function remove<T>(id: PineArray<T>, index: simple_int): T {
+export function remove<T>(id: ScriptArray<T>, index: simple_int): T {
   if (Number.isNaN(index)) return naOf(id);
   return id.splice(position('remove', id, index), 1)[0]!;
 }
@@ -149,7 +149,7 @@ function pineEqual(a: unknown, b: unknown): boolean {
  *
  * PineScript rules: numbers are compared with a 1e-10 tolerance (|a - b| <= 1e-10); `na` is never found.
  */
-export function includes<T>(id: PineArray<T>, value: T): bool {
+export function includes<T>(id: ScriptArray<T>, value: T): bool {
   return indexof(id, value) >= 0;
 }
 
@@ -158,7 +158,7 @@ export function includes<T>(id: PineArray<T>, value: T): bool {
  *
  * PineScript rules: numbers are compared with a 1e-10 tolerance (|a - b| <= 1e-10); `na` is never found.
  */
-export function indexof<T>(id: PineArray<T>, value: T): int {
+export function indexof<T>(id: ScriptArray<T>, value: T): int {
   for (let i = 0; i < id.length; i++) {
     if (pineEqual(id[i], value)) return i;
   }
@@ -170,7 +170,7 @@ export function indexof<T>(id: PineArray<T>, value: T): int {
  *
  * PineScript rules: numbers are compared with a 1e-10 tolerance (|a - b| <= 1e-10); `na` is never found.
  */
-export function lastindexof<T>(id: PineArray<T>, value: T): int {
+export function lastindexof<T>(id: ScriptArray<T>, value: T): int {
   for (let i = id.length - 1; i >= 0; i--) {
     if (pineEqual(id[i], value)) return i;
   }
@@ -180,14 +180,14 @@ export function lastindexof<T>(id: PineArray<T>, value: T): int {
 /**
  * Returns a shallow copy of the array
  */
-export function copy<T>(id: PineArray<T>): PineArray<T> {
-  return [...id] as PineArray<T>;
+export function copy<T>(id: ScriptArray<T>): ScriptArray<T> {
+  return [...id] as ScriptArray<T>;
 }
 
 /**
  * Appends the elements of `id2` to `id1` and returns `id1` (PineScript `array.concat` changes `id1`).
  */
-export function concat<T>(id1: PineArray<T>, id2: PineArray<T>): PineArray<T> {
+export function concat<T>(id1: ScriptArray<T>, id2: ScriptArray<T>): ScriptArray<T> {
   for (const v of Array.from(id2)) id1.push(v);
   return id1;
 }
@@ -195,14 +195,14 @@ export function concat<T>(id1: PineArray<T>, id2: PineArray<T>): PineArray<T> {
 /**
  * Joins all elements into a string
  */
-export function join(id: PineArray<any>, separator: string = ','): string {
+export function join(id: ScriptArray<any>, separator: string = ','): string {
   return id.join(separator);
 }
 
 /**
  * Reverses the array in place
  */
-export function reverse<T>(id: PineArray<T>): void {
+export function reverse<T>(id: ScriptArray<T>): void {
   id.reverse();
 }
 
@@ -217,7 +217,7 @@ export function reverse<T>(id: PineArray<T>): void {
  * - `index_from` must address an element (`0 .. size - 1`) and `index_to` may be `size`; other bounds, or
  *   `index_from > index_to`, are a runtime error (throws); an `na` bound means the start / the end of the array
  */
-export function slice<T>(id: PineArray<T>, index_from: simple_int, index_to?: simple_int): PineArray<T> {
+export function slice<T>(id: ScriptArray<T>, index_from: simple_int, index_to?: simple_int): ScriptArray<T> {
   const n = id.length;
   const start = Number.isNaN(index_from) ? 0 : Math.trunc(index_from);
   const stop = index_to === undefined || Number.isNaN(index_to) ? n : Math.trunc(index_to);
@@ -238,7 +238,7 @@ function indexKey(p: string | symbol): number {
  * Live view of `size` elements of `parent` from `start`: an array (a Proxy) whose element reads and writes go to
  * `parent`, and whose size changes insert / remove elements in `parent` at the end of the view.
  */
-function sliceView<T>(parent: PineArray<T>, start: number, size: number): PineArray<T> {
+function sliceView<T>(parent: ScriptArray<T>, start: number, size: number): ScriptArray<T> {
   const resize = (target: number): void => {
     if (target > size) parent.splice(start + size, 0, ...Array<T>(target - size).fill(undefined as T));
     else if (target < size) parent.splice(start + target, size - target);
@@ -293,7 +293,7 @@ export type SortOrder = 'asc' | 'desc' | 'ascending' | 'descending';
  * Positions of the elements in PineScript sorted order: ascending values, `na` after the numbers (before the
  * strings of a string array), stable; descending is the ascending result reversed.
  */
-function sortedPositions<T>(id: PineArray<T>, order: SortOrder): number[] {
+function sortedPositions<T>(id: ScriptArray<T>, order: SortOrder): number[] {
   const values: number[] = [];
   const nas: number[] = [];
   for (let i = 0; i < id.length; i++) (isNa(id[i]) ? nas : values).push(i);
@@ -314,7 +314,7 @@ function sortedPositions<T>(id: PineArray<T>, order: SortOrder): number[] {
  * PineScript rules: `na` goes after the numbers in ascending order and before them in descending order (the
  * ascending result reversed); in a string array `na` goes first in ascending order.
  */
-export function sort<T>(id: PineArray<T>, order: SortOrder = 'asc'): void {
+export function sort<T>(id: ScriptArray<T>, order: SortOrder = 'asc'): void {
   const sorted = sortedPositions(id, order).map((p) => id[p]!);
   for (let i = 0; i < sorted.length; i++) id[i] = sorted[i]!;
 }
@@ -323,7 +323,7 @@ export function sort<T>(id: PineArray<T>, order: SortOrder = 'asc'): void {
  * Sum of the non-na elements (PineScript `array.sum(id)`), added from left to right; an array without values gives NaN.
  * As PineScript, the running sum is set to 0 after a step when its absolute value is <= 1e-10.
  */
-export function sum(id: PineArray<float>): float {
+export function sum(id: ScriptArray<float>): float {
   let total = 0;
   let count = 0;
   for (const v of id) {
@@ -338,13 +338,13 @@ export function sum(id: PineArray<float>): float {
 /**
  * Average of the non-na elements (PineScript `array.avg(id)`); an array without values gives NaN.
  */
-export function avg(id: PineArray<float>): float {
+export function avg(id: ScriptArray<float>): float {
   const values = id.filter((v) => !Number.isNaN(v));
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : NaN;
 }
 
 /** The `nth` value of the non-na elements sorted with `compare` (array.min / array.max). */
-function nthValue(name: string, id: PineArray<float>, nth: number, compare: (a: number, b: number) => number): float {
+function nthValue(name: string, id: ScriptArray<float>, nth: number, compare: (a: number, b: number) => number): float {
   const rank = Number.isNaN(nth) ? 0 : Math.trunc(nth);
   const values = id.filter((v) => !Number.isNaN(v));
   if (!values.length) return NaN;
@@ -361,7 +361,7 @@ function nthValue(name: string, id: PineArray<float>, nth: number, compare: (a: 
  * PineScript rules: an `nth` past the non-na values but inside the array size gives the greatest value; an `nth`
  * outside `0 .. size - 1` is a runtime error (throws); an `na` nth counts as 0; an array without values gives NaN.
  */
-export function min(id: PineArray<float>, nth: simple_int = 0): float {
+export function min(id: ScriptArray<float>, nth: simple_int = 0): float {
   return nthValue('min', id, nth, (a, b) => a - b);
 }
 
@@ -371,7 +371,7 @@ export function min(id: PineArray<float>, nth: simple_int = 0): float {
  * PineScript rules: an `nth` past the non-na values but inside the array size gives the smallest value; an `nth`
  * outside `0 .. size - 1` is a runtime error (throws); an `na` nth counts as 0; an array without values gives NaN.
  */
-export function max(id: PineArray<float>, nth: simple_int = 0): float {
+export function max(id: ScriptArray<float>, nth: simple_int = 0): float {
   return nthValue('max', id, nth, (a, b) => b - a);
 }
 
@@ -379,7 +379,7 @@ export function max(id: PineArray<float>, nth: simple_int = 0): float {
  * Median of the non-na elements (PineScript `array.median(id)`): the middle value, or the mean of the two middle
  * values for an even count; an array without values gives NaN.
  */
-export function median(id: PineArray<float>): float {
+export function median(id: ScriptArray<float>): float {
   const sorted = id.filter((v) => !Number.isNaN(v)).sort((a, b) => a - b);
   if (!sorted.length) return NaN;
   const mid = Math.floor(sorted.length / 2);
@@ -391,7 +391,7 @@ export function median(id: PineArray<float>): float {
  *
  * PineScript rules: with several values of the same frequency, the smallest one; an array without values gives NaN.
  */
-export function mode(id: PineArray<float>): float {
+export function mode(id: ScriptArray<float>): float {
   const frequency = new Map<float, int>();
   for (const v of id) {
     if (!Number.isNaN(v)) frequency.set(v, (frequency.get(v) ?? 0) + 1);
@@ -411,7 +411,7 @@ export function mode(id: PineArray<float>): float {
  * Standard deviation of the non-na elements (PineScript `array.stdev(id, biased)`): the square root of
  * `array.variance(id, biased)`.
  */
-export function stdev(id: PineArray<float>, biased: bool = true): float {
+export function stdev(id: ScriptArray<float>, biased: bool = true): float {
   return Math.sqrt(variance(id, biased));
 }
 
@@ -431,7 +431,7 @@ function moments(values: number[]): [number, number] {
  * `m = p / n`: biased (default) `max(0, q / n - m * m)`, unbiased `max(0, q / (n - 1) - (p / (n - 1)) * m)`.
  * One value gives 0 biased and NaN unbiased; an array without values gives NaN.
  */
-export function variance(id: PineArray<float>, biased: bool = true): float {
+export function variance(id: ScriptArray<float>, biased: bool = true): float {
   const values = id.filter((v) => !Number.isNaN(v));
   const n = values.length;
   if (!n) return NaN;
@@ -444,7 +444,7 @@ export function variance(id: PineArray<float>, biased: bool = true): float {
 /**
  * Fills the array with the specified value
  */
-export function fill<T>(id: PineArray<T>, value: T, index_from: simple_int = 0, index_to?: simple_int): void {
+export function fill<T>(id: ScriptArray<T>, value: T, index_from: simple_int = 0, index_to?: simple_int): void {
   // PineScript: an na bound is the start / the end; a bound past the end is a runtime error
   const start = index_from === undefined || index_from === null || Number.isNaN(index_from) ? 0 : index_from;
   const end = index_to === undefined || index_to === null || Number.isNaN(index_to) ? id.length : index_to;
@@ -465,7 +465,7 @@ export function fill<T>(id: PineArray<T>, value: T, index_from: simple_int = 0, 
  * array.from(0.236, 0.382, 0.5, 0.618); // [0.236, 0.382, 0.5, 0.618]
  * ```
  */
-export function from<T>(...values: T[]): PineArray<T> {
+export function from<T>(...values: T[]): ScriptArray<T> {
   return [...values];
 }
 
@@ -485,7 +485,7 @@ export function from<T>(...values: T[]): PineArray<T> {
  * const firstElement = array.first(arr); // Returns: 1
  * ```
  */
-export function first<T>(id: PineArray<T>): T {
+export function first<T>(id: ScriptArray<T>): T {
   // PineScript: a runtime error on an empty array
   if (id.length === 0) throw new Error('Cannot call array.first() if array is empty');
   return id[0]!;
@@ -507,7 +507,7 @@ export function first<T>(id: PineArray<T>): T {
  * const lastElement = array.last(arr); // Returns: 5
  * ```
  */
-export function last<T>(id: PineArray<T>): T {
+export function last<T>(id: ScriptArray<T>): T {
   // PineScript: a runtime error on an empty array (as array.first)
   if (id.length === 0) throw new Error('Cannot call array.last() if array is empty');
   return id[id.length - 1]!;
@@ -517,7 +517,7 @@ export function last<T>(id: PineArray<T>): T {
  * True when at least one element of a bool array is true (PineScript `array.some(id)`).
  * An empty array gives false.
  */
-export function some(id: PineArray<bool>): bool {
+export function some(id: ScriptArray<bool>): bool {
   return id.some((v) => v === true);
 }
 
@@ -525,7 +525,7 @@ export function some(id: PineArray<bool>): bool {
  * True when every element of a bool array is true (PineScript `array.every(id)`).
  * An empty array gives false, as in PineScript.
  */
-export function every(id: PineArray<bool>): bool {
+export function every(id: ScriptArray<bool>): bool {
   return id.length > 0 && id.every((v) => v === true);
 }
 
@@ -544,7 +544,7 @@ export function every(id: PineArray<bool>): bool {
  * // Creates: [true, true, true, true, true]
  * ```
  */
-export function new_bool(size: simple_int = 0, initial_value: bool = false): PineArray<bool> {
+export function new_bool(size: simple_int = 0, initial_value: bool = false): ScriptArray<bool> {
   return new_array<bool>(size, initial_value);
 }
 
@@ -563,7 +563,7 @@ export function new_bool(size: simple_int = 0, initial_value: bool = false): Pin
  * // Creates: [0.0, 0.0, 0.0, 0.0, 0.0]
  * ```
  */
-export function new_float(size: simple_int = 0, initial_value: float = NaN): PineArray<float> {
+export function new_float(size: simple_int = 0, initial_value: float = NaN): ScriptArray<float> {
   return new_array<float>(size, initial_value);
 }
 
@@ -582,7 +582,7 @@ export function new_float(size: simple_int = 0, initial_value: float = NaN): Pin
  * // Creates: [0, 0, 0, 0, 0]
  * ```
  */
-export function new_int(size: simple_int = 0, initial_value: int = NaN): PineArray<int> {
+export function new_int(size: simple_int = 0, initial_value: int = NaN): ScriptArray<int> {
   return new_array<int>(size, initial_value);
 }
 
@@ -601,7 +601,7 @@ export function new_int(size: simple_int = 0, initial_value: int = NaN): PineArr
  * // Creates: ["text", "text", "text", "text", "text"]
  * ```
  */
-export function new_string(size: simple_int = 0, initial_value?: string): PineArray<string> {
+export function new_string(size: simple_int = 0, initial_value?: string): ScriptArray<string> {
   return new_array<string>(size, initial_value);
 }
 
@@ -620,7 +620,7 @@ export function new_string(size: simple_int = 0, initial_value?: string): PineAr
  * // Creates: ["#FF0000", "#FF0000", "#FF0000", "#FF0000", "#FF0000"]
  * ```
  */
-export function new_color(size: simple_int = 0, initial_value?: color): PineArray<color> {
+export function new_color(size: simple_int = 0, initial_value?: color): ScriptArray<color> {
   return new_array<color>(size, initial_value);
 }
 
@@ -652,7 +652,7 @@ export function new_color(size: simple_int = 0, initial_value?: color): PineArra
  * Useful for managing collections of trend lines, support/resistance levels, or channel lines.
  * In PineScript, this is typically used with line.delete() to manage chart object limits.
  */
-export function new_line(size: simple_int = 0, initial_value?: Line): PineArray<Line> {
+export function new_line(size: simple_int = 0, initial_value?: Line): ScriptArray<Line> {
   return new_array<Line>(size, initial_value);
 }
 
@@ -687,7 +687,7 @@ export function new_line(size: simple_int = 0, initial_value?: Line): PineArray<
  * Useful for tracking ranges, gaps, consolidation zones, or rectangle patterns.
  * Enables systematic analysis of multiple box objects.
  */
-export function new_box(size: simple_int = 0, initial_value?: Box): PineArray<Box> {
+export function new_box(size: simple_int = 0, initial_value?: Box): ScriptArray<Box> {
   return new_array<Box>(size, initial_value);
 }
 
@@ -722,7 +722,7 @@ export function new_box(size: simple_int = 0, initial_value?: Box): PineArray<Bo
  * Useful for managing collections of annotations, pivot markers, or signal labels.
  * Helps limit the number of labels displayed by removing old ones.
  */
-export function new_label(size: simple_int = 0, initial_value?: Label): PineArray<Label> {
+export function new_label(size: simple_int = 0, initial_value?: Label): ScriptArray<Label> {
   return new_array<Label>(size, initial_value);
 }
 
@@ -754,7 +754,7 @@ export function new_label(size: simple_int = 0, initial_value?: Label): PineArra
  * Useful for managing collections of channel fills, Bollinger Band fills, or regression channel fills.
  * Enables dynamic color changes across multiple channels.
  */
-export function new_linefill(size: simple_int = 0, initial_value?: Linefill): PineArray<Linefill> {
+export function new_linefill(size: simple_int = 0, initial_value?: Linefill): ScriptArray<Linefill> {
   return new_array<Linefill>(size, initial_value);
 }
 
@@ -765,7 +765,7 @@ export function new_linefill(size: simple_int = 0, initial_value?: Linefill): Pi
  * @param initial_value - Initial value for all elements (default: undefined)
  * @returns New table array
  */
-export function new_table(size: simple_int = 0, initial_value?: Table): PineArray<Table> {
+export function new_table(size: simple_int = 0, initial_value?: Table): ScriptArray<Table> {
   return new_array<Table>(size, initial_value);
 }
 
@@ -784,8 +784,8 @@ export function new_table(size: simple_int = 0, initial_value?: Table): PineArra
  * // Returns: [1, 2, 3, 4, 5]
  * ```
  */
-export function abs(id: PineArray<float>): PineArray<float> {
-  return id.map(x => Math.abs(x)) as PineArray<float>;
+export function abs(id: ScriptArray<float>): ScriptArray<float> {
+  return id.map(x => Math.abs(x)) as ScriptArray<float>;
 }
 
 /**
@@ -806,7 +806,7 @@ export function abs(id: PineArray<float>): PineArray<float> {
  * @remarks
  * Returns NaN if the array is empty.
  */
-export function range(id: PineArray<float>): float {
+export function range(id: ScriptArray<float>): float {
   if (id.length === 0) {
     return NaN;
   }
@@ -835,7 +835,7 @@ export function range(id: PineArray<float>): float {
  * - Uses standard binary search algorithm
  * - Time complexity: O(log n)
  */
-export function binary_search(id: PineArray<float>, val: float): int {
+export function binary_search(id: ScriptArray<float>, val: float): int {
   let left = 0;
   let right = id.length - 1;
 
@@ -887,7 +887,7 @@ export function binary_search(id: PineArray<float>, val: float): int {
  * - PineScript rules: a value below every element gives 0; `na` counts as greater than every number (an array
  *   without na gives `size - 1`); the comparison is exact (no 1e-10 tolerance)
  */
-export function binary_search_leftmost(id: PineArray<float>, val: float): int {
+export function binary_search_leftmost(id: ScriptArray<float>, val: float): int {
   if (id.length === 0) return -1;
   const at = searchBound(id, val, false);
   return at < id.length && compareSorted(id[at]!, val) === 0 ? at : Math.max(0, at - 1);
@@ -904,7 +904,7 @@ function compareSorted(a: float, b: float): number {
 }
 
 /** First index whose element is >= `val` (`after` false) or > `val` (`after` true); `id.length` when none. */
-function searchBound(id: PineArray<float>, val: float, after: boolean): int {
+function searchBound(id: ScriptArray<float>, val: float, after: boolean): int {
   let lo = 0;
   let hi = id.length;
   while (lo < hi) {
@@ -947,7 +947,7 @@ function searchBound(id: PineArray<float>, val: float, after: boolean): int {
  * - PineScript rules: a value above every element gives `size` (the position after the last element); `na` counts
  *   as greater than every number (an array without na gives `size`); the comparison is exact (no 1e-10 tolerance)
  */
-export function binary_search_rightmost(id: PineArray<float>, val: float): int {
+export function binary_search_rightmost(id: ScriptArray<float>, val: float): int {
   if (id.length === 0) return -1;
   const at = searchBound(id, val, true);
   return at > 0 && compareSorted(id[at - 1]!, val) === 0 ? at - 1 : at;
@@ -981,7 +981,7 @@ export function binary_search_rightmost(id: PineArray<float>, val: float): int {
  * means first, then the sum of the products from the first to the last pair, set to 0 whenever it is within 1e-10 of
  * zero (#177: five equal closes give 0, not -1.7e-18). One pair gives 0 biased, NaN unbiased.
  */
-export function covariance(id1: PineArray<float>, id2: PineArray<float>, biased: bool = true): float {
+export function covariance(id1: ScriptArray<float>, id2: ScriptArray<float>, biased: bool = true): float {
   if (id1.length !== id2.length) {
     return NaN;
   }
@@ -1039,7 +1039,7 @@ export function covariance(id1: PineArray<float>, id2: PineArray<float>, biased:
  * - `na` values are sorted after all numbers; with an `na` in the array, a position between two values gives `na`
  * - an `na` percentage gives `na`; a percentage outside 0 .. 100 is a runtime error (throws)
  */
-export function percentile_linear_interpolation(id: PineArray<float>, percentage: float): float {
+export function percentile_linear_interpolation(id: ScriptArray<float>, percentage: float): float {
   if (id.length === 0 || Number.isNaN(percentage)) {
     return NaN;
   }
@@ -1059,7 +1059,7 @@ export function percentile_linear_interpolation(id: PineArray<float>, percentage
 }
 
 /** Array values sorted ascending, `na` values after the numbers (array.percentile_*). */
-function sortedNaLast(id: PineArray<float>): number[] {
+function sortedNaLast(id: ScriptArray<float>): number[] {
   const numbers = id.filter((v) => !Number.isNaN(v)).sort((a, b) => a - b);
   return [...numbers, ...Array<number>(id.length - numbers.length).fill(NaN)];
 }
@@ -1098,7 +1098,7 @@ function checkPercentage(name: string, percentage: number): void {
  * - `na` values are sorted after all numbers (na when that rank holds an `na`)
  * - an `na` percentage counts as 0; a percentage outside 0 .. 100 is a runtime error (throws)
  */
-export function percentile_nearest_rank(id: PineArray<float>, percentage: float): float {
+export function percentile_nearest_rank(id: ScriptArray<float>, percentage: float): float {
   if (id.length === 0) {
     return NaN;
   }
@@ -1136,7 +1136,7 @@ export function percentile_nearest_rank(id: PineArray<float>, percentage: float)
  * - an `na` element, a one-element array or an empty array gives NaN
  * - an `na` index counts as 0; an index outside `0 .. size - 1` is a runtime error (throws)
  */
-export function percentrank(id: PineArray<float>, index: int): float {
+export function percentrank(id: ScriptArray<float>, index: int): float {
   const i = Number.isNaN(index) ? 0 : Math.trunc(index);
   if (id.length === 0) {
     return NaN;
@@ -1186,7 +1186,7 @@ export function percentrank(id: PineArray<float>, index: int): float {
  * - PineScript rule: the indices of `na` elements go where `array.sort` puts them (after the numbers in ascending
  *   order, in their original order: `sort_indices([na, na, 5, 1])` is `[3, 2, 0, 1]`)
  */
-export function sort_indices<T>(id: PineArray<T>, order: SortOrder = 'asc'): PineArray<int> {
+export function sort_indices<T>(id: ScriptArray<T>, order: SortOrder = 'asc'): ScriptArray<int> {
   return sortedPositions(id, order);
 }
 
@@ -1217,7 +1217,7 @@ export function sort_indices<T>(id: PineArray<T>, order: SortOrder = 'asc'): Pin
  *   form); `na` elements stay `na`
  * - when σ is 0 (all values equal) every non-na element gives 1
  */
-export function standardize(id: PineArray<float>): PineArray<float> {
+export function standardize(id: ScriptArray<float>): ScriptArray<float> {
   const values = id.filter((v) => !Number.isNaN(v));
   if (!values.length) {
     return id.map(() => NaN);
@@ -1254,7 +1254,7 @@ export function standardize(id: PineArray<float>): PineArray<float> {
  * - Full UDT support will be added in a future version
  * - See PineScript documentation for UDT usage patterns
  */
-export function newtype<T>(size: simple_int = 0, initial_value?: T): PineArray<T> {
+export function newtype<T>(size: simple_int = 0, initial_value?: T): ScriptArray<T> {
   // For now, this is just an alias for new_array
   // Full UDT support requires implementing the type system
   return new_array<T>(size, initial_value);

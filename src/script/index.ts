@@ -51,7 +51,7 @@ import type {
   MarkerPosition,
   MarkerShape,
   MarkerSize,
-  PineSize,
+  ScriptSize,
   PlotBarData,
   PlotCandleData,
   PolylineData,
@@ -98,7 +98,7 @@ import type { TableNamespace } from './api/table.js';
 import { taStep, type BarStep } from '../ta/step.js';
 import * as incremental from './incremental.js';
 import { outerWrites } from './closure-writes.js';
-import * as pineConstants from './constants.js';
+import * as scriptConstants from './constants.js';
 import { drawingNamespace, isPlainObject, namedArguments, unknownArgument } from './drawing-args.js';
 import * as colorCore from '../color/index.js';
 import * as compareCore from '../compare/index.js';
@@ -4811,7 +4811,7 @@ export const dayofmonth: CalendarFunction = calendar(timeCore.dayofmonth);
  * bgcolor(color.when(monday, color.new(color.gray, 90)));
  * ```
  */
-export const dayofweek: CalendarFunction & typeof pineConstants.daysOfWeek = Object.assign(calendar(timeCore.dayofweek), pineConstants.daysOfWeek);
+export const dayofweek: CalendarFunction & typeof scriptConstants.daysOfWeek = Object.assign(calendar(timeCore.dayofweek), scriptConstants.daysOfWeek);
 /**
  * The hour of a time, 0 to 23. Works on one time or on a Series of times (`hour(time)` gives the value of each bar).
  * @example
@@ -5865,9 +5865,9 @@ function drawings<T extends Record<string, unknown>, D>(name: string, members: T
 }
 
 // The members are typed by their modules, so that the editor shows each function's documentation.
-const lineNs: DrawingNamespace<typeof lineCore & typeof pineConstants.lineStyles, Line> = drawings(
+const lineNs: DrawingNamespace<typeof lineCore & typeof scriptConstants.lineStyles, Line> = drawings(
   'line',
-  { ...lineCore, ...pineConstants.lineStyles },
+  { ...lineCore, ...scriptConstants.lineStyles },
   () => lineCore.all()
 );
 /**
@@ -5880,9 +5880,9 @@ export const line = lineNs as typeof lineNs & {
     ((first_point: ChartPoint, second_point: ChartPoint, args: LineNewArgs) => Line);
 };
 
-const labelNs: DrawingNamespace<typeof labelCore & typeof pineConstants.labelStyles, Label> = drawings(
+const labelNs: DrawingNamespace<typeof labelCore & typeof scriptConstants.labelStyles, Label> = drawings(
   'label',
-  { ...labelCore, ...pineConstants.labelStyles },
+  { ...labelCore, ...scriptConstants.labelStyles },
   () => labelCore.all()
 );
 /**
@@ -6354,7 +6354,7 @@ export type {
   TablePosition,
   MarkerLocation,
   MarkerSize,
-  PineSize,
+  ScriptSize,
   ShapeStyle,
 };
 

@@ -10,7 +10,7 @@
  * - a map holds at most 50,000 key-value pairs
  */
 
-import type { PineArray, PineMap, PineMapKey, bool, int } from '../types/index.js';
+import type { ScriptArray, ScriptMap, ScriptMapKey, bool, int } from '../types/index.js';
 
 /** Maximum number of key-value pairs in a PineScript map. */
 export const MAX_SIZE = 50_000;
@@ -28,7 +28,7 @@ function tooLarge(size: number): RangeError {
  * map.put(levels, 'high', 105.2);
  * ```
  */
-export function new_map<K extends PineMapKey, V>(): PineMap<K, V> {
+export function new_map<K extends ScriptMapKey, V>(): ScriptMap<K, V> {
   return new Map<K, V>();
 }
 
@@ -37,7 +37,7 @@ export function new_map<K extends PineMapKey, V>(): PineMap<K, V> {
  * @returns The previous value of the key, or `undefined` (`na`) when the key was new
  * @throws RangeError when the map would hold more than 50,000 pairs
  */
-export function put<K extends PineMapKey, V>(id: PineMap<K, V>, key: K, value: V): V | undefined {
+export function put<K extends ScriptMapKey, V>(id: ScriptMap<K, V>, key: K, value: V): V | undefined {
   const previous = id.get(key);
   if (!id.has(key) && id.size >= MAX_SIZE) throw tooLarge(id.size + 1);
   id.set(key, value);
@@ -48,7 +48,7 @@ export function put<K extends PineMapKey, V>(id: PineMap<K, V>, key: K, value: V
  * Puts all pairs of `id2` in `id` (existing keys are overwritten and keep their position).
  * @throws RangeError when `id` would hold more than 50,000 pairs
  */
-export function put_all<K extends PineMapKey, V>(id: PineMap<K, V>, id2: PineMap<K, V>): void {
+export function put_all<K extends ScriptMapKey, V>(id: ScriptMap<K, V>, id2: ScriptMap<K, V>): void {
   let size = id.size;
   for (const key of id2.keys()) if (!id.has(key)) size++;
   if (size > MAX_SIZE) throw tooLarge(size);
@@ -58,14 +58,14 @@ export function put_all<K extends PineMapKey, V>(id: PineMap<K, V>, id2: PineMap
 /**
  * Returns the value of `key`, or `undefined` (`na`) when the map does not contain it.
  */
-export function get<K extends PineMapKey, V>(id: PineMap<K, V>, key: K): V | undefined {
+export function get<K extends ScriptMapKey, V>(id: ScriptMap<K, V>, key: K): V | undefined {
   return id.get(key);
 }
 
 /**
  * Returns true when the map contains `key` (also when its value is `na`).
  */
-export function contains<K extends PineMapKey, V>(id: PineMap<K, V>, key: K): bool {
+export function contains<K extends ScriptMapKey, V>(id: ScriptMap<K, V>, key: K): bool {
   return id.has(key);
 }
 
@@ -73,7 +73,7 @@ export function contains<K extends PineMapKey, V>(id: PineMap<K, V>, key: K): bo
  * Removes `key` from the map.
  * @returns The removed value, or `undefined` (`na`) when the map did not contain the key
  */
-export function remove<K extends PineMapKey, V>(id: PineMap<K, V>, key: K): V | undefined {
+export function remove<K extends ScriptMapKey, V>(id: ScriptMap<K, V>, key: K): V | undefined {
   const value = id.get(key);
   id.delete(key);
   return value;
@@ -82,34 +82,34 @@ export function remove<K extends PineMapKey, V>(id: PineMap<K, V>, key: K): V | 
 /**
  * Returns the number of key-value pairs.
  */
-export function size<K extends PineMapKey, V>(id: PineMap<K, V>): int {
+export function size<K extends ScriptMapKey, V>(id: ScriptMap<K, V>): int {
   return id.size;
 }
 
 /**
  * Removes all pairs.
  */
-export function clear<K extends PineMapKey, V>(id: PineMap<K, V>): void {
+export function clear<K extends ScriptMapKey, V>(id: ScriptMap<K, V>): void {
   id.clear();
 }
 
 /**
  * Returns a new array of the keys, in insertion order.
  */
-export function keys<K extends PineMapKey, V>(id: PineMap<K, V>): PineArray<K> {
+export function keys<K extends ScriptMapKey, V>(id: ScriptMap<K, V>): ScriptArray<K> {
   return [...id.keys()];
 }
 
 /**
  * Returns a new array of the values, in insertion order of their keys.
  */
-export function values<K extends PineMapKey, V>(id: PineMap<K, V>): PineArray<V> {
+export function values<K extends ScriptMapKey, V>(id: ScriptMap<K, V>): ScriptArray<V> {
   return [...id.values()];
 }
 
 /**
  * Returns a shallow copy of the map (same order; object values are shared).
  */
-export function copy<K extends PineMapKey, V>(id: PineMap<K, V>): PineMap<K, V> {
+export function copy<K extends ScriptMapKey, V>(id: ScriptMap<K, V>): ScriptMap<K, V> {
   return new Map(id);
 }

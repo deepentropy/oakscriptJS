@@ -105,7 +105,7 @@ describe('trading days counted without Date objects (#198)', () => {
   it('a time located again, and calendars shared by timeframes and charts, give the periods of fresh calendars', () => {
     const times = Array.from({ length: 400 }, (_, i) => Date.UTC(2024, 1, 20) + i * 3 * 3_600_000);
     const S = '2000-0400:1234567';
-    const fresh = () => new SessionBars(new TradingCalendar('Europe/London', { session: S }, 'pine', true), '60');
+    const fresh = () => new SessionBars(new TradingCalendar('Europe/London', { session: S }, 'script', true), '60');
     const expected = times.map((t) => [fresh().inside(t) ? fresh().timeOf(t, 'D') : NaN, fresh().timeOf(t, 'W')]);
     // two chart contexts, "D" and "W" read in turn: one calendar of the session in London serves them all
     const charts = [0, 1].map(() => ({ timeframe: '60', timezone: NY, session: '0930-1600', timeUnit: 'ms' as const }));

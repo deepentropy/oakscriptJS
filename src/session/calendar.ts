@@ -19,7 +19,7 @@
  */
 
 import { civilFromDays, zoneOffset, zonedToUnix } from '../time/timezone.js';
-import { parsePineSession } from '../time/session.js';
+import { parseSessionString } from '../time/session.js';
 
 /** Session information of a symbol (hours, corrections, holidays). */
 export interface SessionSpec {
@@ -123,8 +123,8 @@ function parsePeriods(text: string, spec: string): Period[] {
 }
 
 /** A PineScript session string as periods per weekday (rules in time/session.ts). */
-function pineVersion(text: string, from: DateNum): Version {
-  const ranges = parsePineSession(text);
+function scriptVersion(text: string, from: DateNum): Version {
+  const ranges = parseSessionString(text);
   if (ranges === null) throw new SyntaxError(`Session "${text}" is the symbol session`);
   const byDay: Period[][] = Array.from({ length: 8 }, () => []);
   for (const { start, end, days, startDays } of ranges) {
@@ -142,8 +142,8 @@ function pineVersion(text: string, from: DateNum): Version {
   return { from, periods: [], days: byDay.map((p) => p.length > 0), byDay };
 }
 
-function parseVersion(text: string, from: DateNum, spec: string, rule: 'symbol' | 'pine'): Version {
-  if (rule === 'pine') return pineVersion(text, from);
+function parseVersion(text: string, from: DateNum, spec: string, rule: 'symbol' | 'script'): Version {
+  if (rule === 'script') return scriptVersion(text, from);
   if (text.includes('|')) {
     // sections with their own days
     const byDay: Period[][] = Array.from({ length: 8 }, () => []);
@@ -180,7 +180,7 @@ export class TradingCalendar {
   private readonly cache = new Map<DateNum, Array<[number, number]>>();
   /** The date and periods of each day since 01/01/1970 that `search` looked at */
   private readonly days = new Map<number, { date: DateNum; periods: Array<[number, number]> }>();
-  private readonly pine: boolean;
+  private readonly scriptRule: boolean;
   /** The last time located and its result: the functions of one bar locate the same time several times */
   private lastTime = NaN;
   private lastAt: Located | null = null;
@@ -190,17 +190,17 @@ export class TradingCalendar {
   /**
    * @param timezone - Time zone of the session hours (the exchange time zone)
    * @param spec - Session information (hours, corrections, holidays)
-   * @param rule - Days without ":days": 'symbol' (Monday to Friday) or 'pine' (PineScript session strings)
+   * @param rule - Days without ":days": 'symbol' (Monday to Friday) or 'script' (session strings given to a script function)
    * @param dayPlacement - PineScript session strings read for `time("D", session)`: the wall times of a clock-change
    *   day are placed as the JVM does (see `periods`); without it, as `time.inSession` places them
    */
   constructor(
     readonly timezone: string,
     spec: SessionSpec,
-    rule: 'symbol' | 'pine' = 'symbol',
+    rule: 'symbol' | 'script' = 'symbol',
     dayPlacement = false
   ) {
-    this.pine = rule === 'pine' && dayPlacement;
+    this.scriptRule = rule === 'script' && dayPlacement;
     this.barOrigin = spec.barOrigin ?? null;
     const [first = '', ...changes] = spec.session.split('#');
     this.versions = [parseVersion(first, 0, spec.session, rule)];
@@ -241,13 +241,13 @@ export class TradingCalendar {
     // past the gap, a repeated time is its first pass, and the end is the minute before it plus one minute ("0000-0300"
     // on a 02:00 -> 03:00 night ends at 03:00 of the old offset, "0000-0400" at 04:00 of the new one) (#173)
     out = periods.map((p) =>
-      this.pine
+      this.scriptRule
         ? [at(d - p.startOffset, p.start, true), at(d - p.endOffset, p.end - 1, true) + 60_000]
         : [at(d - p.startOffset, p.start), at(d - p.endOffset, p.end)]
     );
     // for "D", the runs of a PineScript session string on one day are one period, from the earliest start to the
     // latest end: the time between two runs is inside the day (#182)
-    if (this.pine && out.length > 1) out = [[Math.min(...out.map((p) => p[0])), Math.max(...out.map((p) => p[1]))]];
+    if (this.scriptRule && out.length > 1) out = [[Math.min(...out.map((p) => p[0])), Math.max(...out.map((p) => p[1]))]];
     this.cache.set(date, out);
     return out;
   }

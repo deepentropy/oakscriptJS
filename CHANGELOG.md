@@ -5,6 +5,17 @@ All notable changes to OakScriptJS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.0] - 16/12/2026
+
+### Changed (breaking)
+
+- The public names that carried another language's name as a prefix take the library's own (#232). In your imports, the
+  prefix becomes `Script`; the types and results are the same:
+  - collection types: `ScriptArray<T>`, `ScriptMatrix<T>`, `ScriptMap<K, V>`, `ScriptMapKey`;
+  - size type: `ScriptSize`;
+  - session string parser: `parseSessionString`;
+  - `SessionCalendar` rule for a session string given to a script function: `'script'`.
+
 ## [0.28.3] - 15/12/2026
 
 ### Changed

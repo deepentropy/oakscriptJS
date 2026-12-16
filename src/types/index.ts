@@ -44,15 +44,15 @@ export type Source = series_float;
 
 // Array types
 // PineScript arrays are JS arrays; aliased for API parity and future extension.
-export type PineArray<T> = Array<T>;
+export type ScriptArray<T> = Array<T>;
 
 // Map types
 // PineScript maps are JS Maps: keys in insertion order, exact key equality.
-export type PineMapKey = number | string | boolean;
-export type PineMap<K extends PineMapKey, V> = Map<K, V>;
+export type ScriptMapKey = number | string | boolean;
+export type ScriptMap<K extends ScriptMapKey, V> = Map<K, V>;
 
 // Matrix types
-export interface PineMatrix<T> {
+export interface ScriptMatrix<T> {
   rows: int;
   columns: int;
   data: T[][];

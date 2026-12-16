@@ -3,7 +3,7 @@
  * Mirrors PineScript's matrix.* functions
  */
 
-import type { PineMatrix, PineArray, simple_int, int, bool, float } from '../types/index.js';
+import type { ScriptMatrix, ScriptArray, simple_int, int, bool, float } from '../types/index.js';
 
 /**
  * Creates a new matrix
@@ -26,7 +26,7 @@ export function new_matrix<T>(
   rows: simple_int,
   columns: simple_int,
   initial_value?: T
-): PineMatrix<T> {
+): ScriptMatrix<T> {
   const data: T[][] = [];
   for (let i = 0; i < rows; i++) {
     const row: T[] = [];
@@ -60,7 +60,7 @@ export function new_matrix<T>(
  * const x = matrix.get(m, 0, 0); // Returns: 5
  * ```
  */
-export function get<T>(id: PineMatrix<T>, row: simple_int, column: simple_int): T {
+export function get<T>(id: ScriptMatrix<T>, row: simple_int, column: simple_int): T {
   // PineScript: an na index gives na
   if (Number.isNaN(row) || Number.isNaN(column)) return NaN as T;
   if (row < 0 || row >= id.rows || column < 0 || column >= id.columns) {
@@ -93,7 +93,7 @@ export function get<T>(id: PineMatrix<T>, row: simple_int, column: simple_int): 
  * // Now m[0][1] === 3
  * ```
  */
-export function set<T>(id: PineMatrix<T>, row: simple_int, column: simple_int, value: T): void {
+export function set<T>(id: ScriptMatrix<T>, row: simple_int, column: simple_int, value: T): void {
   // PineScript: an na index changes nothing
   if (Number.isNaN(row) || Number.isNaN(column)) return;
   if (row < 0 || row >= id.rows || column < 0 || column >= id.columns) {
@@ -119,7 +119,7 @@ export function set<T>(id: PineMatrix<T>, row: simple_int, column: simple_int, v
  * const x = matrix.rows(m); // Returns: 2
  * ```
  */
-export function rows<T>(id: PineMatrix<T>): int {
+export function rows<T>(id: ScriptMatrix<T>): int {
   return id.rows;
 }
 
@@ -140,7 +140,7 @@ export function rows<T>(id: PineMatrix<T>): int {
  * const x = matrix.columns(m); // Returns: 6
  * ```
  */
-export function columns<T>(id: PineMatrix<T>): int {
+export function columns<T>(id: ScriptMatrix<T>): int {
   return id.columns;
 }
 
@@ -161,7 +161,7 @@ export function columns<T>(id: PineMatrix<T>): int {
  * const count = matrix.elements_count(m); // Returns: 12
  * ```
  */
-export function elements_count<T>(id: PineMatrix<T>): int {
+export function elements_count<T>(id: ScriptMatrix<T>): int {
   return id.rows * id.columns;
 }
 
@@ -190,11 +190,11 @@ export function elements_count<T>(id: PineMatrix<T>): int {
  * const a = matrix.row(m, 0); // Returns: [1, 2, 3]
  * ```
  */
-export function row<T>(id: PineMatrix<T>, row_index: simple_int): PineArray<T> {
+export function row<T>(id: ScriptMatrix<T>, row_index: simple_int): ScriptArray<T> {
   if (row_index < 0 || row_index >= id.rows) {
     throw new Error(`Row index out of bounds: ${row_index} for matrix with ${id.rows} rows`);
   }
-  return [...id.data[row_index]!] as PineArray<T>;
+  return [...id.data[row_index]!] as ScriptArray<T>;
 }
 
 /**
@@ -222,11 +222,11 @@ export function row<T>(id: PineMatrix<T>, row_index: simple_int): PineArray<T> {
  * const a = matrix.col(m, 0); // Returns: [1, 2, 3]
  * ```
  */
-export function col<T>(id: PineMatrix<T>, column_index: simple_int): PineArray<T> {
+export function col<T>(id: ScriptMatrix<T>, column_index: simple_int): ScriptArray<T> {
   if (column_index < 0 || column_index >= id.columns) {
     throw new Error(`Column index out of bounds: ${column_index} for matrix with ${id.columns} columns`);
   }
-  return id.data.map(r => r[column_index]!) as PineArray<T>;
+  return id.data.map(r => r[column_index]!) as ScriptArray<T>;
 }
 
 /**
@@ -255,7 +255,7 @@ export function col<T>(id: PineMatrix<T>, column_index: simple_int): PineArray<T
  * // m2[0][0] is now 99
  * ```
  */
-export function copy<T>(id: PineMatrix<T>): PineMatrix<T> {
+export function copy<T>(id: ScriptMatrix<T>): ScriptMatrix<T> {
   const newData: T[][] = id.data.map(r => [...r]);
   return {
     rows: id.rows,
@@ -290,7 +290,7 @@ export function copy<T>(id: PineMatrix<T>): PineMatrix<T> {
  * ```
  */
 export function fill<T>(
-  id: PineMatrix<T>,
+  id: ScriptMatrix<T>,
   value: T,
   from_row: simple_int = 0,
   to_row?: simple_int,
@@ -326,7 +326,7 @@ export function fill<T>(
  * const isSquare2 = matrix.is_square(m2); // Returns: false
  * ```
  */
-export function is_square<T>(id: PineMatrix<T>): bool {
+export function is_square<T>(id: ScriptMatrix<T>): bool {
   return id.rows === id.columns;
 }
 
@@ -350,7 +350,7 @@ export function is_square<T>(id: PineMatrix<T>): bool {
  * const isZero2 = matrix.is_zero(m2); // Returns: false
  * ```
  */
-export function is_zero(id: PineMatrix<float>): bool {
+export function is_zero(id: ScriptMatrix<float>): bool {
   for (let i = 0; i < id.rows; i++) {
     for (let j = 0; j < id.columns; j++) {
       if (id.data[i]![j] !== 0) {
@@ -383,7 +383,7 @@ export function is_zero(id: PineMatrix<float>): bool {
  * const isBinary2 = matrix.is_binary(m2); // Returns: false
  * ```
  */
-export function is_binary(id: PineMatrix<float>): bool {
+export function is_binary(id: ScriptMatrix<float>): bool {
   for (let i = 0; i < id.rows; i++) {
     for (let j = 0; j < id.columns; j++) {
       const val = id.data[i]![j];
@@ -430,7 +430,7 @@ export function is_binary(id: PineMatrix<float>): bool {
  * matrix.add_row(m, 0, arr);
  * ```
  */
-export function add_row<T>(id: PineMatrix<T>, row?: simple_int, array_id?: PineArray<T>): void {
+export function add_row<T>(id: ScriptMatrix<T>, row?: simple_int, array_id?: ScriptArray<T>): void {
   const insertIndex = row ?? id.rows;
 
   if (insertIndex < 0 || insertIndex > id.rows) {
@@ -490,7 +490,7 @@ export function add_row<T>(id: PineMatrix<T>, row?: simple_int, array_id?: PineA
  * matrix.add_col(m, 0, arr);
  * ```
  */
-export function add_col<T>(id: PineMatrix<T>, column?: simple_int, array_id?: PineArray<T>): void {
+export function add_col<T>(id: ScriptMatrix<T>, column?: simple_int, array_id?: ScriptArray<T>): void {
   const insertIndex = column ?? id.columns;
 
   if (insertIndex < 0 || insertIndex > id.columns) {
@@ -551,7 +551,7 @@ export function add_col<T>(id: PineMatrix<T>, column?: simple_int, array_id?: Pi
  * // Matrix now has 1 row
  * ```
  */
-export function remove_row<T>(id: PineMatrix<T>, row?: simple_int): PineArray<T> {
+export function remove_row<T>(id: ScriptMatrix<T>, row?: simple_int): ScriptArray<T> {
   const removeIndex = row ?? (id.rows - 1);
 
   if (removeIndex < 0 || removeIndex >= id.rows) {
@@ -561,7 +561,7 @@ export function remove_row<T>(id: PineMatrix<T>, row?: simple_int): PineArray<T>
   const removedRow = id.data.splice(removeIndex, 1)[0]!;
   id.rows--;
 
-  return removedRow as PineArray<T>;
+  return removedRow as ScriptArray<T>;
 }
 
 /**
@@ -593,7 +593,7 @@ export function remove_row<T>(id: PineMatrix<T>, row?: simple_int): PineArray<T>
  * // Matrix now has 1 column
  * ```
  */
-export function remove_col<T>(id: PineMatrix<T>, column?: simple_int): PineArray<T> {
+export function remove_col<T>(id: ScriptMatrix<T>, column?: simple_int): ScriptArray<T> {
   const removeIndex = column ?? (id.columns - 1);
 
   if (removeIndex < 0 || removeIndex >= id.columns) {
@@ -606,7 +606,7 @@ export function remove_col<T>(id: PineMatrix<T>, column?: simple_int): PineArray
   }
   id.columns--;
 
-  return removedCol as PineArray<T>;
+  return removedCol as ScriptArray<T>;
 }
 
 /**
@@ -634,7 +634,7 @@ export function remove_col<T>(id: PineMatrix<T>, column?: simple_int): PineArray
  * // Now row 0 is [3, 4] and row 1 is [1, 2]
  * ```
  */
-export function swap_rows<T>(id: PineMatrix<T>, row1: simple_int, row2: simple_int): void {
+export function swap_rows<T>(id: ScriptMatrix<T>, row1: simple_int, row2: simple_int): void {
   if (row1 < 0 || row1 >= id.rows) {
     throw new Error(`Row1 index out of bounds: ${row1} for matrix with ${id.rows} rows`);
   }
@@ -671,7 +671,7 @@ export function swap_rows<T>(id: PineMatrix<T>, row1: simple_int, row2: simple_i
  * // Now column 0 is [2, 4] and column 1 is [1, 3]
  * ```
  */
-export function swap_columns<T>(id: PineMatrix<T>, column1: simple_int, column2: simple_int): void {
+export function swap_columns<T>(id: ScriptMatrix<T>, column1: simple_int, column2: simple_int): void {
   if (column1 < 0 || column1 >= id.columns) {
     throw new Error(`Column1 index out of bounds: ${column1} for matrix with ${id.columns} columns`);
   }
@@ -711,7 +711,7 @@ export function swap_columns<T>(id: PineMatrix<T>, column1: simple_int, column2:
  * // m2 = [[1, 4], [2, 5], [3, 6]]
  * ```
  */
-export function transpose<T>(id: PineMatrix<T>): PineMatrix<T> {
+export function transpose<T>(id: ScriptMatrix<T>): ScriptMatrix<T> {
   const newData: T[][] = [];
   for (let j = 0; j < id.columns; j++) {
     const newRow: T[] = [];
@@ -750,7 +750,7 @@ export function transpose<T>(id: PineMatrix<T>): PineMatrix<T> {
  * // m1 is now 4x4
  * ```
  */
-export function concat<T>(id1: PineMatrix<T>, id2: PineMatrix<T>): PineMatrix<T> {
+export function concat<T>(id1: ScriptMatrix<T>, id2: ScriptMatrix<T>): ScriptMatrix<T> {
   if (id1.columns !== id2.columns) {
     throw new Error(`Column count mismatch: ${id1.columns} vs ${id2.columns}`);
   }
@@ -792,12 +792,12 @@ export function concat<T>(id1: PineMatrix<T>, id2: PineMatrix<T>): PineMatrix<T>
  * ```
  */
 export function submatrix<T>(
-  id: PineMatrix<T>,
+  id: ScriptMatrix<T>,
   from_row: simple_int = 0,
   to_row?: simple_int,
   from_column: simple_int = 0,
   to_column?: simple_int
-): PineMatrix<T> {
+): ScriptMatrix<T> {
   const endRow = to_row ?? id.rows;
   const endCol = to_column ?? id.columns;
 
@@ -858,7 +858,7 @@ export function submatrix<T>(
  * // m = [[1, 2], [3, 4], [5, 6]]
  * ```
  */
-export function reshape<T>(id: PineMatrix<T>, rows: simple_int, columns: simple_int): void {
+export function reshape<T>(id: ScriptMatrix<T>, rows: simple_int, columns: simple_int): void {
   const totalElements = id.rows * id.columns;
   const newTotalElements = rows * columns;
 
@@ -913,7 +913,7 @@ export function reshape<T>(id: PineMatrix<T>, rows: simple_int, columns: simple_
  * // m = [[4, 3], [2, 1]]
  * ```
  */
-export function reverse<T>(id: PineMatrix<T>): void {
+export function reverse<T>(id: ScriptMatrix<T>): void {
   // Reverse the order of rows
   id.data.reverse();
   // Reverse each row (columns)
@@ -946,7 +946,7 @@ export function reverse<T>(id: PineMatrix<T>): void {
  * // m = [[1, 2], [3, 4]]
  * ```
  */
-export function sort<T extends number | string>(id: PineMatrix<T>, column: simple_int = 0, order: 'ascending' | 'descending' = 'ascending'): void {
+export function sort<T extends number | string>(id: ScriptMatrix<T>, column: simple_int = 0, order: 'ascending' | 'descending' = 'ascending'): void {
   if (column < 0 || column >= id.columns) {
     throw new Error(`Column index out of bounds: ${column} for matrix with ${id.columns} columns`);
   }
@@ -995,7 +995,7 @@ export function sort<T extends number | string>(id: PineMatrix<T>, column: simpl
  * const m5 = matrix.sum(m4, 1); // All elements are 5
  * ```
  */
-export function sum(id1: PineMatrix<float>, id2: PineMatrix<float> | float): PineMatrix<float> {
+export function sum(id1: ScriptMatrix<float>, id2: ScriptMatrix<float> | float): ScriptMatrix<float> {
   const newData: float[][] = [];
 
   if (typeof id2 === 'number') {
@@ -1058,7 +1058,7 @@ export function sum(id1: PineMatrix<float>, id2: PineMatrix<float> | float): Pin
  * const m5 = matrix.diff(m4, 1); // All elements are 3
  * ```
  */
-export function diff(id1: PineMatrix<float>, id2: PineMatrix<float> | float): PineMatrix<float> {
+export function diff(id1: ScriptMatrix<float>, id2: ScriptMatrix<float> | float): ScriptMatrix<float> {
   const newData: float[][] = [];
 
   if (typeof id2 === 'number') {
@@ -1118,7 +1118,7 @@ export function diff(id1: PineMatrix<float>, id2: PineMatrix<float> | float): Pi
  * const avg = matrix.avg(m); // Returns: 2.5
  * ```
  */
-export function avg(id: PineMatrix<float>): float {
+export function avg(id: ScriptMatrix<float>): float {
   if (id.rows === 0 || id.columns === 0) {
     return NaN;
   }
@@ -1156,7 +1156,7 @@ export function avg(id: PineMatrix<float>): float {
  * const minVal = matrix.min(m); // Returns: 1
  * ```
  */
-export function min(id: PineMatrix<float>): float {
+export function min(id: ScriptMatrix<float>): float {
   if (id.rows === 0 || id.columns === 0) {
     return NaN;
   }
@@ -1192,7 +1192,7 @@ export function min(id: PineMatrix<float>): float {
  * const maxVal = matrix.max(m); // Returns: 4
  * ```
  */
-export function max(id: PineMatrix<float>): float {
+export function max(id: ScriptMatrix<float>): float {
   if (id.rows === 0 || id.columns === 0) {
     return NaN;
   }
@@ -1231,7 +1231,7 @@ export function max(id: PineMatrix<float>): float {
  * const medianVal = matrix.median(m); // Returns: 2.5
  * ```
  */
-export function median(id: PineMatrix<float>): float {
+export function median(id: ScriptMatrix<float>): float {
   if (id.rows === 0 || id.columns === 0) {
     return NaN;
   }
@@ -1283,7 +1283,7 @@ export function median(id: PineMatrix<float>): float {
  * const modeVal = matrix.mode(m); // Returns: 0 (tie, so smallest)
  * ```
  */
-export function mode(id: PineMatrix<float>): float {
+export function mode(id: ScriptMatrix<float>): float {
   if (id.rows === 0 || id.columns === 0) {
     return NaN;
   }
@@ -1332,7 +1332,7 @@ export function mode(id: PineMatrix<float>): float {
  * const tr = matrix.trace(m); // Returns: 5 (1 + 4)
  * ```
  */
-export function trace(id: PineMatrix<float>): float {
+export function trace(id: ScriptMatrix<float>): float {
   if (!is_square(id)) {
     throw new Error(`Matrix must be square for trace calculation: ${id.rows}x${id.columns}`);
   }
@@ -1378,7 +1378,7 @@ export function trace(id: PineMatrix<float>): float {
  * const isDiag = matrix.is_diagonal(m); // Returns: true
  * ```
  */
-export function is_diagonal(id: PineMatrix<float>): bool {
+export function is_diagonal(id: ScriptMatrix<float>): bool {
   if (!is_square(id)) {
     return false;
   }
@@ -1417,7 +1417,7 @@ export function is_diagonal(id: PineMatrix<float>): bool {
  * const isIdent = matrix.is_identity(m); // Returns: true
  * ```
  */
-export function is_identity(id: PineMatrix<float>): bool {
+export function is_identity(id: ScriptMatrix<float>): bool {
   if (!is_square(id)) {
     return false;
   }
@@ -1463,7 +1463,7 @@ export function is_identity(id: PineMatrix<float>): bool {
  * const isSym = matrix.is_symmetric(m); // Returns: true
  * ```
  */
-export function is_symmetric(id: PineMatrix<float>): bool {
+export function is_symmetric(id: ScriptMatrix<float>): bool {
   if (!is_square(id)) {
     return false;
   }
@@ -1502,7 +1502,7 @@ export function is_symmetric(id: PineMatrix<float>): bool {
  * const isAntiSym = matrix.is_antisymmetric(m); // Returns: true
  * ```
  */
-export function is_antisymmetric(id: PineMatrix<float>): bool {
+export function is_antisymmetric(id: ScriptMatrix<float>): bool {
   if (!is_square(id)) {
     return false;
   }
@@ -1549,7 +1549,7 @@ export function is_antisymmetric(id: PineMatrix<float>): bool {
  * const isTri = matrix.is_triangular(m); // Returns: true
  * ```
  */
-export function is_triangular(id: PineMatrix<float>): bool {
+export function is_triangular(id: ScriptMatrix<float>): bool {
   if (!is_square(id)) {
     return false;
   }
@@ -1605,7 +1605,7 @@ export function is_triangular(id: PineMatrix<float>): bool {
  * const isAntiDiag = matrix.is_antidiagonal(m); // Returns: true
  * ```
  */
-export function is_antidiagonal(id: PineMatrix<float>): bool {
+export function is_antidiagonal(id: ScriptMatrix<float>): bool {
   if (!is_square(id)) {
     return false;
   }
@@ -1646,7 +1646,7 @@ export function is_antidiagonal(id: PineMatrix<float>): bool {
  * const isStoch = matrix.is_stochastic(m); // Returns: true
  * ```
  */
-export function is_stochastic(id: PineMatrix<float>): bool {
+export function is_stochastic(id: ScriptMatrix<float>): bool {
   if (id.rows === 0 || id.columns === 0) {
     return false;
   }
@@ -1684,7 +1684,7 @@ const EPSILON = 1e-10;
 /**
  * Helper: Create identity matrix of given size
  */
-function createIdentity(n: simple_int): PineMatrix<float> {
+function createIdentity(n: simple_int): ScriptMatrix<float> {
   const m = new_matrix<float>(n, n, 0);
   for (let i = 0; i < n; i++) {
     m.data[i]![i] = 1;
@@ -1724,7 +1724,7 @@ function createIdentity(n: simple_int): PineMatrix<float> {
  * const result = matrix.mult(m6, arr); // [12, 12]
  * ```
  */
-export function mult(id1: PineMatrix<float>, id2: PineMatrix<float> | float | PineArray<float>): PineMatrix<float> | PineArray<float> {
+export function mult(id1: ScriptMatrix<float>, id2: ScriptMatrix<float> | float | ScriptArray<float>): ScriptMatrix<float> | ScriptArray<float> {
   // Matrix × Scalar
   if (typeof id2 === 'number') {
     const newData: float[][] = [];
@@ -1756,11 +1756,11 @@ export function mult(id1: PineMatrix<float>, id2: PineMatrix<float> | float | Pi
       }
       result.push(sum);
     }
-    return result as PineArray<float>;
+    return result as ScriptArray<float>;
   }
 
   // Matrix × Matrix
-  const m2 = id2 as PineMatrix<float>;
+  const m2 = id2 as ScriptMatrix<float>;
   if (id1.columns !== m2.rows) {
     throw new Error(`Matrix multiplication dimension mismatch: ${id1.rows}x${id1.columns} × ${m2.rows}x${m2.columns}. First matrix columns (${id1.columns}) must equal second matrix rows (${m2.rows})`);
   }
@@ -1812,7 +1812,7 @@ export function mult(id1: PineMatrix<float>, id2: PineMatrix<float> | float | Pi
  * // m2 = m1 × m1 × m1
  * ```
  */
-export function pow(id: PineMatrix<float>, power: int): PineMatrix<float> {
+export function pow(id: ScriptMatrix<float>, power: int): ScriptMatrix<float> {
   if (!is_square(id)) {
     throw new Error(`Matrix must be square for power calculation: ${id.rows}x${id.columns}`);
   }
@@ -1825,7 +1825,7 @@ export function pow(id: PineMatrix<float>, power: int): PineMatrix<float> {
   }
 
   // Handle negative powers: compute inverse then raise to positive power
-  let base: PineMatrix<float>;
+  let base: ScriptMatrix<float>;
   let p = power;
   if (power < 0) {
     const inverse = inv(id);
@@ -1843,9 +1843,9 @@ export function pow(id: PineMatrix<float>, power: int): PineMatrix<float> {
 
   while (p > 0) {
     if (p % 2 === 1) {
-      result = mult(result, base) as PineMatrix<float>;
+      result = mult(result, base) as ScriptMatrix<float>;
     }
-    base = mult(base, base) as PineMatrix<float>;
+    base = mult(base, base) as ScriptMatrix<float>;
     p = Math.floor(p / 2);
   }
 
@@ -1877,7 +1877,7 @@ export function pow(id: PineMatrix<float>, power: int): PineMatrix<float> {
  * const d = matrix.det(m); // Returns: -19
  * ```
  */
-export function det(id: PineMatrix<float>): float {
+export function det(id: ScriptMatrix<float>): float {
   if (!is_square(id)) {
     throw new Error(`Matrix must be square for determinant calculation: ${id.rows}x${id.columns}`);
   }
@@ -1968,7 +1968,7 @@ export function det(id: PineMatrix<float>): float {
  * // m2 = [[-2, 1], [1.5, -0.5]]
  * ```
  */
-export function inv(id: PineMatrix<float>): PineMatrix<float> | null {
+export function inv(id: ScriptMatrix<float>): ScriptMatrix<float> | null {
   if (!is_square(id)) {
     throw new Error(`Matrix must be square for inverse calculation: ${id.rows}x${id.columns}`);
   }
@@ -2077,7 +2077,7 @@ export function inv(id: PineMatrix<float>): PineMatrix<float> | null {
  * const m2 = matrix.pinv(m1);
  * ```
  */
-export function pinv(id: PineMatrix<float>): PineMatrix<float> {
+export function pinv(id: ScriptMatrix<float>): ScriptMatrix<float> {
   const m = id.rows;
   const n = id.columns;
 
@@ -2097,24 +2097,24 @@ export function pinv(id: PineMatrix<float>): PineMatrix<float> {
 
   // If matrix has more rows than columns (m >= n), use (AᵀA)⁻¹Aᵀ
   if (m >= n) {
-    const AtA = mult(At, id) as PineMatrix<float>;
+    const AtA = mult(At, id) as ScriptMatrix<float>;
     const AtA_inv = inv(AtA);
     if (AtA_inv !== null) {
-      return mult(AtA_inv, At) as PineMatrix<float>;
+      return mult(AtA_inv, At) as ScriptMatrix<float>;
     }
   }
 
   // If matrix has more columns than rows (n > m), use Aᵀ(AAᵀ)⁻¹
-  const AAt = mult(id, At) as PineMatrix<float>;
+  const AAt = mult(id, At) as ScriptMatrix<float>;
   const AAt_inv = inv(AAt);
   if (AAt_inv !== null) {
-    return mult(At, AAt_inv) as PineMatrix<float>;
+    return mult(At, AAt_inv) as ScriptMatrix<float>;
   }
 
   // Fallback: Use regularization for rank-deficient matrices
   // Add small regularization term: (AᵀA + λI)⁻¹Aᵀ
   const lambda = 1e-10;
-  const AtA = mult(At, id) as PineMatrix<float>;
+  const AtA = mult(At, id) as ScriptMatrix<float>;
 
   // Add regularization
   for (let i = 0; i < AtA.rows; i++) {
@@ -2123,7 +2123,7 @@ export function pinv(id: PineMatrix<float>): PineMatrix<float> {
 
   const AtA_inv = inv(AtA);
   if (AtA_inv !== null) {
-    return mult(AtA_inv, At) as PineMatrix<float>;
+    return mult(AtA_inv, At) as ScriptMatrix<float>;
   }
 
   // If all else fails, return zero matrix of appropriate dimensions
@@ -2155,7 +2155,7 @@ export function pinv(id: PineMatrix<float>): PineMatrix<float> {
  * const r = matrix.rank(m1); // Returns: 2
  * ```
  */
-export function rank(id: PineMatrix<float>): int {
+export function rank(id: ScriptMatrix<float>): int {
   if (id.rows === 0 || id.columns === 0) {
     return 0;
   }
@@ -2234,7 +2234,7 @@ function singularValues(data: float[][]): float[] {
  * const ev = matrix.eigenvalues(m1); // Returns eigenvalues
  * ```
  */
-export function eigenvalues(id: PineMatrix<float>): PineArray<float> {
+export function eigenvalues(id: ScriptMatrix<float>): ScriptArray<float> {
   if (!is_square(id)) {
     throw new Error(`Matrix must be square for eigenvalue calculation: ${id.rows}x${id.columns}`);
   }
@@ -2242,11 +2242,11 @@ export function eigenvalues(id: PineMatrix<float>): PineArray<float> {
   const n = id.rows;
 
   if (n === 0) {
-    return [] as PineArray<float>;
+    return [] as ScriptArray<float>;
   }
 
   if (n === 1) {
-    return [id.data[0]![0]!] as PineArray<float>;
+    return [id.data[0]![0]!] as ScriptArray<float>;
   }
 
   // For 2x2 matrices, use quadratic formula
@@ -2263,10 +2263,10 @@ export function eigenvalues(id: PineMatrix<float>): PineArray<float> {
 
     if (discriminant >= 0) {
       const sqrtDisc = Math.sqrt(discriminant);
-      return [(trace + sqrtDisc) / 2, (trace - sqrtDisc) / 2] as PineArray<float>;
+      return [(trace + sqrtDisc) / 2, (trace - sqrtDisc) / 2] as ScriptArray<float>;
     } else {
       // Complex eigenvalues - return real parts
-      return [trace / 2, trace / 2] as PineArray<float>;
+      return [trace / 2, trace / 2] as ScriptArray<float>;
     }
   }
 
@@ -2275,13 +2275,13 @@ export function eigenvalues(id: PineMatrix<float>): PineArray<float> {
   const h = toHessenberg(id);
   const result = qrAlgorithm(h, 100); // Max 100 iterations
 
-  return result as PineArray<float>;
+  return result as ScriptArray<float>;
 }
 
 /**
  * Helper: Convert matrix to upper Hessenberg form
  */
-function toHessenberg(m: PineMatrix<float>): PineMatrix<float> {
+function toHessenberg(m: ScriptMatrix<float>): ScriptMatrix<float> {
   const n = m.rows;
   const h: float[][] = m.data.map(row => [...row]);
 
@@ -2348,7 +2348,7 @@ function toHessenberg(m: PineMatrix<float>): PineMatrix<float> {
 /**
  * Helper: QR algorithm for eigenvalues
  */
-function qrAlgorithm(h: PineMatrix<float>, maxIter: int): float[] {
+function qrAlgorithm(h: ScriptMatrix<float>, maxIter: int): float[] {
   const n = h.rows;
   const a: float[][] = h.data.map(row => [...row]);
   const eigenvals: float[] = [];
@@ -2452,7 +2452,7 @@ function qrAlgorithm(h: PineMatrix<float>, maxIter: int): float[] {
  * // Each column is an eigenvector
  * ```
  */
-export function eigenvectors(id: PineMatrix<float>): PineMatrix<float> {
+export function eigenvectors(id: ScriptMatrix<float>): ScriptMatrix<float> {
   if (!is_square(id)) {
     throw new Error(`Matrix must be square for eigenvector calculation: ${id.rows}x${id.columns}`);
   }
@@ -2495,7 +2495,7 @@ export function eigenvectors(id: PineMatrix<float>): PineMatrix<float> {
 /**
  * Helper: Inverse iteration for eigenvector computation
  */
-function inverseIteration(m: PineMatrix<float>, lambda: float): float[] {
+function inverseIteration(m: ScriptMatrix<float>, lambda: float): float[] {
   const n = m.rows;
 
   // Create (A - λI)
@@ -2631,7 +2631,7 @@ function solveLinearSystem(a: float[][], b: float[]): float[] {
  * // Result is a 4x4 matrix
  * ```
  */
-export function kron(id1: PineMatrix<float>, id2: PineMatrix<float>): PineMatrix<float> {
+export function kron(id1: ScriptMatrix<float>, id2: ScriptMatrix<float>): ScriptMatrix<float> {
   const m1 = id1.rows;
   const n1 = id1.columns;
   const m2 = id2.rows;
@@ -2692,6 +2692,6 @@ export function newtype<T>(
   rows: simple_int = 0,
   columns: simple_int = 0,
   initial_value?: T
-): PineMatrix<T> {
+): ScriptMatrix<T> {
   return new_matrix(rows, columns, initial_value);
 }

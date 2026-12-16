@@ -234,12 +234,12 @@ export type MarkerLocation = 'abovebar' | 'belowbar' | 'top' | 'bottom' | 'absol
 /**
  * PineScript size constant (`size.auto`, `size.tiny`, ...)
  */
-export type PineSize = 'auto' | 'tiny' | 'small' | 'normal' | 'large' | 'huge';
+export type ScriptSize = 'auto' | 'tiny' | 'small' | 'normal' | 'large' | 'huge';
 
 /**
  * Marker size (PineScript size.* constants)
  */
-export type MarkerSize = PineSize;
+export type MarkerSize = ScriptSize;
 
 /**
  * Shape style (PineScript shape.* constants)
@@ -320,7 +320,7 @@ export interface MarkerData {
    */
   textColor?: string;
   /** Size multiplier (1 = default size) or a PineScript size */
-  size?: number | PineSize;
+  size?: number | ScriptSize;
   /** PineScript force_overlay = true: the marker of a non-overlay indicator is drawn on the price pane */
   forceOverlay?: boolean;
   /** Id of the plotshape/plotchar declaration that produced it (script markers) */
@@ -451,7 +451,7 @@ export interface LabelData {
   /** 'none': text only, no background (PineScript label.style_none). Omitted: 'label_down' */
   style?: LabelStyle;
   /** Omitted: 'normal' */
-  size?: PineSize | number;
+  size?: ScriptSize | number;
   /**
    * PineScript yloc: 'price' (default) places the label at `price`; 'abovebar' / 'belowbar' place it above the bar
    * high / below the bar low and ignore `price` (the renderer reads the bar at `time`). 'pane' (not PineScript):
@@ -523,7 +523,7 @@ export interface BoxData {
   /** Omitted: #FFFFFF in a v6 script, #363A45 in v5 (the result does not carry the version) */
   textColor?: string;
   /** Omitted: 'auto' */
-  textSize?: PineSize | number;
+  textSize?: ScriptSize | number;
   /** Omitted: 'center' */
   textHAlign?: 'left' | 'center' | 'right';
   /** Omitted: 'center' */
@@ -599,7 +599,7 @@ export interface TableCellData {
   /** Omitted: #363A45 (in v4, v5 and v6 scripts) */
   textColor?: string;
   /** Omitted: 'auto' */
-  textSize?: PineSize | number;
+  textSize?: ScriptSize | number;
   /** Width in % of the chart width; 0 fits the text */
   width?: number;
   /** Height in % of the chart height; 0 fits the text */

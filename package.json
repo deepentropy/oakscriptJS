@@ -1,6 +1,6 @@
 {
   "name": "oakscriptjs",
-  "version": "0.28.3",
+  "version": "0.29.0",
   "type": "module",
   "description": "Script runtime and technical-analysis library for JavaScript/TypeScript: series, ta.*, strategies, drawing objects",
   "main": "./dist/cjs/index.js",

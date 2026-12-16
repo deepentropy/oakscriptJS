@@ -11,7 +11,7 @@
 import type { Bar } from '../types/index.js';
 import { info, in_seconds } from '../timeframe/index.js';
 import { afterCompletion, periodsOf, resample } from '../security/resample.js';
-import { parsePineSession, sessionRun } from '../time/session.js';
+import { parseSessionString, sessionRun } from '../time/session.js';
 import { SessionBars, sessionFlags, strayPeriods, type SessionFlags } from './bars.js';
 import { TradingCalendar, type SessionSpec } from './calendar.js';
 
@@ -77,7 +77,7 @@ const argumentCalendars = new Map<string, TradingCalendar>();
  * the calls with other timeframes or other chart contexts share it and its periods (a script often reads
  * `time(timeframe.period, s)` and `time("D", s)` on every bar).
  */
-function argumentCalendar(timezone: string, session: string, rule: 'symbol' | 'pine', dayPlacement: boolean): TradingCalendar {
+function argumentCalendar(timezone: string, session: string, rule: 'symbol' | 'script', dayPlacement: boolean): TradingCalendar {
   const key = `${rule}|${dayPlacement}|${timezone}|${session}`;
   let calendar = argumentCalendars.get(key);
   if (!calendar) {
@@ -104,14 +104,14 @@ function calendarFor(
   const tz = timezone ?? chart.timezone!;
   // a session string that is empty or does not start with a digit is the symbol session: "regular" the regular
   // hours, "extended" and any other name the loaded hours (PineScript)
-  if (session !== undefined && parsePineSession(session) === null) {
+  if (session !== undefined && parseSessionString(session) === null) {
     const name = session.trim();
     const symbol = name === 'regular' && chart.regularSession ? chart.regularSession : chart.session!;
     return { bars: new SessionBars(argumentCalendar(tz, toSpec(symbol).session, 'symbol', false), bars.chart.period), test: true };
   }
   return {
     bars: new SessionBars(
-      argumentCalendar(tz, session || toSpec(chart.session!).session, session ? 'pine' : 'symbol', dayPlacement),
+      argumentCalendar(tz, session || toSpec(chart.session!).session, session ? 'script' : 'symbol', dayPlacement),
       bars.chart.period
     ),
     test: true,
@@ -140,7 +140,7 @@ export function sessionPeriods(
   const close = (t: number): number => calendar.closeOf(t, timeframe);
   if (!test) return { open, close };
   if (tf.isintraday) {
-    if (session !== undefined && parsePineSession(session) !== null && !calendar.chart.isdwm) {
+    if (session !== undefined && parseSessionString(session) !== null && !calendar.chart.isdwm) {
       const tz = timezone ?? chart.timezone!;
       const barMs = in_seconds(calendar.chart.period) * 1000;
       const ms = in_seconds(tf.period) * 1000;

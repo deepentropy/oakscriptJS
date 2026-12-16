@@ -79,7 +79,7 @@ const range = (start: number, end: number, days: Set<number>, startDays?: number
  * Runs of a PineScript session string, or null for the symbol's own session (empty or not starting with a digit).
  * @throws SyntaxError when the string is malformed (a PineScript runtime error)
  */
-export function parsePineSession(session: string): SessionRange[] | null {
+export function parseSessionString(session: string): SessionRange[] | null {
   const cached = parsed.get(session);
   if (cached !== undefined) return cached;
   const spec = session.trim();
@@ -171,7 +171,7 @@ export function inSession(time: number, session: string, timezone: string, barMs
  */
 export function sessionRun(time: number, session: string, timezone: string, barMs?: number): [number, number] | null {
   if (Number.isNaN(time)) return null;
-  const ranges = parsePineSession(session);
+  const ranges = parseSessionString(session);
   if (ranges === null) throw new Error(`Session "${session}" is the symbol session: it needs the chart session (time(timeframe, session) in a script)`);
   const change = clockChangeNear(time, timezone);
   const f = zonedFields(time, timezone);
