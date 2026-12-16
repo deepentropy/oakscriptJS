@@ -67,10 +67,15 @@ const ylocOut = (yloc: string | undefined): 'pane' | undefined => (yloc === 'pan
  * default as lightweight-charts); they give the time of a bar index.
  */
 export function drawingOutputs(bars: ReadonlyArray<{ time: number }>, timeUnit: 's' | 'ms' = 's'): DrawingOutputs {
-  const interval = barInterval(bars);
+  // Only a bar index after the last bar reads the bar interval, and finding it reads every bar: found on the first one
+  let interval: number | undefined;
   const msUnit = timeUnit === 'ms' ? 1 : 1000;
   const xTime = (x: number, xloc: Xloc): number =>
-    xloc === 'pane' ? x : xloc === 'bar_time' ? x / msUnit : barTime(bars, x, interval);
+    xloc === 'pane'
+      ? x
+      : xloc === 'bar_time'
+        ? x / msUnit
+        : barTime(bars, x, x < bars.length ? undefined : (interval ??= barInterval(bars)));
   const ok = (...values: number[]): boolean => values.every(Number.isFinite);
 
   const lineData = (l: Line): LineDrawingData | undefined => {

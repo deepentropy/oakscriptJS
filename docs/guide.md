@@ -671,6 +671,24 @@ The `ta.*` calls with a `taStep` machine step only the newest bars; the others (
 On 10,000 daily bars, a script with 13 plots (`sma`, `ema`, `rsi`, `macd`, `bb`, `atr`, `stoch`, an `eachBar` with
 `persist`): a full run 7.4 ms, a resumed update 0.4 ms.
 
+A resumed update still reads the whole history twice: it compares every bar before the forming bar with the bars of the
+previous update, and it gives the host a copy of the points each plot keeps. Both grow with the number of bars. A host
+that knows what changed can drop them:
+
+```typescript
+const run = createScriptRun(body, inputs, chart, { reusePlots: true });
+let result = run.update(bars);
+// a new price of the forming bar: the bars before it are not compared
+result = run.update(bars, undefined, { changedFrom: bars.length - 1 });
+```
+
+- `changedFrom` (third argument of `update`): the index of the first bar that differs from the bars of the previous
+  update. The bars before it are not compared; the host answers for it, a change before this index is not seen. An
+  index before the forming bar of the previous update gives a full run.
+- `reusePlots` (option of `createScriptRun`): the points of a plot stay in one array from one update to the next. A
+  resumed update changes the `plots[id]` arrays of the previous result in place, so the host reads them before the
+  next update and does not keep them.
+
 `math.random` is not resumed either (its generators start again on each run).
 
 ### Intrabar runs of a strategy (executeIntrabar)

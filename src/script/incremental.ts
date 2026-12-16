@@ -112,6 +112,8 @@ export interface ActiveRun {
   boxes: Array<{ get(): unknown; set(v: unknown): void }>;
   /** Why the next updates are full runs (null: they can be resumed) */
   blocked: string | null;
+  /** A resumed plot keeps the array of points of the previous update (ScriptRunOptions.reusePlots) */
+  reusePlots: boolean;
 }
 
 /** The incremental run being executed (null outside createScriptRun or in a plain executeScript). */

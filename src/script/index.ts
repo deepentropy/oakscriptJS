@@ -1058,6 +1058,7 @@ function newActiveRun(
     block: -1,
     boxes: [],
     blocked: null,
+    reusePlots: false,
   };
 }
 
@@ -1077,6 +1078,24 @@ export interface ScriptRunOptions extends ScriptOptions {
    * the next updates full runs (a script that keeps state outside persist() boxes)
    */
   verify?: number;
+  /**
+   * The points of a plot are kept in one array from one update to the next (default false: a resumed update gives a
+   * copy of the points it keeps, which reads every point). A resumed update then changes the `plots[id]` arrays of the
+   * previous result in place: the host reads them before the next update and does not keep them.
+   */
+  reusePlots?: boolean;
+}
+
+/** What the host knows about an update (see {@link ScriptRun.update}). */
+export interface ScriptRunUpdateOptions {
+  /**
+   * Index of the first bar that differs from the bars of the previous update, when the host knows it
+   * (`bars.length - 1` for a new price of the forming bar; the index of the previous forming bar when bars were added
+   * after it). The bars before it are then not compared with the previous ones, which reads every bar. The host
+   * answers for it: a change before this index is not seen. An index before the forming bar of the previous update
+   * gives a full run. Default: the bars are compared.
+   */
+  changedFrom?: number;
 }
 
 /** A script calculated again on each update of the chart bars (see {@link createScriptRun}). */
@@ -1085,7 +1104,7 @@ export interface ScriptRun {
    * The script on `bars`: resumed from the forming bar of the previous update when the bars before it did not change
    * (a live update of the forming bar, or new bars after it), else a full run.
    */
-  update(bars: Bar[], chart?: ChartContext): ScriptRunUpdate;
+  update(bars: Bar[], chart?: ChartContext, options?: ScriptRunUpdateOptions): ScriptRunUpdate;
   /** Why the updates are full runs: a feature that is not resumed, or a verification difference (null: resumed) */
   readonly fullRunReason: string | null;
 }
@@ -1183,9 +1202,10 @@ function sameResult(a: unknown, b: unknown): boolean {
  * @param inputs - Input values by input id. Default: `{}` (every input at its default).
  * @param chart - The chart context (timeframe, time zone, session, symbol...); an update can give a new one.
  *   Default: `{}`.
- * @param options - The executeScript() options, plus `verify` (resumed updates also run in full and compared).
- *   Default: `{}`.
- * @returns A run: call `update(bars, chart?)` on each change of the bars; `fullRunReason` says why it does not resume.
+ * @param options - The executeScript() options, plus `verify` (resumed updates also run in full and compared) and
+ *   `reusePlots` (the plot points kept in one array from one update to the next). Default: `{}`.
+ * @returns A run: call `update(bars, chart?, { changedFrom }?)` on each change of the bars; `fullRunReason` says why
+ *   it does not resume.
  */
 export function createScriptRun(
   body: () => void,
@@ -1220,12 +1240,13 @@ export function createScriptRun(
     get fullRunReason() {
       return reason;
     },
-    update(b: Bar[], c: ChartContext = previousChart): ScriptRunUpdate {
+    update(b: Bar[], c: ChartContext = previousChart, update: ScriptRunUpdateOptions = {}): ScriptRunUpdate {
       const last = previous;
       const m = memory;
       const resumable =
         !reason && m !== null && last !== null && last.n >= 1 && b.length >= last.n && sameChart(previousChart, c, rangeRead) &&
-        sameBars(last, b, last.n - 1);
+        // the host's word on the first changed bar, or the bars before the forming bar compared one by one
+        (update.changedFrom !== undefined ? update.changedFrom >= last.n - 1 : sameBars(last, b, last.n - 1));
       previousChart = c;
       let out: ScriptRunUpdate;
       if (!resumable) {
@@ -1233,6 +1254,7 @@ export function createScriptRun(
       } else {
         const from = last!.n - 1;
         const inc = newRun('resume', b, from);
+        inc.reusePlots = options.reusePlots === true;
         let result: ScriptRunResult | null = null;
         try {
           result = runBody(body, b, inputs, c, options, inc);
@@ -2760,14 +2782,21 @@ function plotImpl(source: Series | number, title: string = DEFAULT_OUTPUT_TITLES
   if (prev && prev.sig === sig) {
     const from = Math.max(j0, run!.from + Math.min(0, off));
     if (from < prev.pos.length) {
-      // the points are given to the host: a copy of the kept ones (the positions are the run's own)
-      data = prev.data.slice(0, prev.pos[from]);
+      // the points are given to the host: a copy of the kept ones (the positions are the run's own), or with
+      // `reusePlots` the array of the previous update, cut at the first bar calculated
+      if (run!.reusePlots) {
+        data = prev.data;
+        data.length = prev.pos[from]!;
+      } else {
+        data = prev.data.slice(0, prev.pos[from]);
+      }
       pos = prev.pos;
       pos.length = from;
       j0 = from;
     }
   }
-  for (let j = 0; j < j0; j++) pos[j] ??= 0;
+  // the positions kept from the previous update are all set
+  for (let j = pos.length; j < j0; j++) pos[j] ??= 0;
   let j = j0;
   for (; j < b.length && j - off < b.length; j++) {
     pos[j] = data.length;
